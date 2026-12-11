@@ -161,9 +161,16 @@ class TestBinarySearchEqualsCount(unittest.TestCase):
 
     def test_same_task_for_every_draw(self):
         report = []
+        old_fn = jax.jit(jax.vmap(self.old_bucket, in_axes=(0, None)))
         for name, w in self.weight_cases().items():
             r = self.draws(w)
-            old = np.asarray(jax.jit(jax.vmap(self.old_bucket, in_axes=(0, None)))(r, w))
+            # old_bucket broadcasts (chunk, P) in int32; at P=65536 and ~135k draws one vmap
+            # allocates ~35 GiB, exceeding 16 GiB CPU CI runners.  Chunking preserves every
+            # draw and every weight case identically with ~0.5 GiB peak.
+            chunk = 2048
+            old = np.concatenate([
+                np.asarray(old_fn(r[i:i + chunk], w)) for i in range(0, int(r.shape[0]), chunk)
+            ])
             cdf = jax.jit(S.task_cdf)(w)
             for method in ("scan_unrolled", "scan"):
                 f = lambda rr, c: jnp.searchsorted(c, rr.astype(jnp.int32), side="right",
