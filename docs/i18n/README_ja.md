@@ -68,7 +68,7 @@ print(report.throughput["steady_grid_fps"])                   # 単一 A100 80GB
 - **ネイティブ MuJoCo Warp + MJX バックエンド（`vmaxrl.envs_warp`）**：Brax と MuJoCo Playground で共通の `physics="mjx" | "warp" | "auto"` を提供します。グラフ内の接触オーバーフロー保護（`strict` モード対応）と実測較正済みの `nv >= 27` GPU 自動切替を備え、Unitree `G1` で物理ステップ最大 **2.16x**、PPO 全体で **2.40x** の高速化を達成します。
 - **オフライン flow-matching 強化学習（`vmaxrl.offline`）**：純粋な JAX / Flax / Optax 実装で、OGBench `.npz` ローダー、BC flow matching（`euler_sample`、Q-gradient guidance 対応）、分離型 IQL critic、1 ステップ蒸留（FQL 経路）を統合しています。実データ 100 万遷移の OGBench `cube-double` で動作と `0.0` レーン分離を検証済みです。
 
-**対象範囲と非対象：**単一 GPU 上のマルチレーン連続制御、高自由度ロボティクス物理、オフライン flow-matching RL に特化しています。異種環境の混載バッチ、マルチホスト分散学習、LLM のポストトレーニングは意図的に対象外としています。設計詳細は **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**（英語）を参照してください。
+**対象範囲と非対象**：単一 GPU 上のマルチレーン連続制御、高自由度ロボティクス物理、オフライン flow-matching RL に特化しています。異種環境の混載バッチ、マルチホスト分散学習、LLM のポストトレーニングは意図的に対象外としています。設計詳細は **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**（英語）を参照してください。
 
 ## クイックスタート
 

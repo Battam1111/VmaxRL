@@ -18,7 +18,7 @@
 
 强化学习实验跑的从来不是单条曲线，而是多种子与超参数的网格。起多个进程会重复编译并把显存切碎；手写 `vmap` 脚本又常在不经意间让不同通道互相干扰，或在 off-policy 更新和高自由度接触仿真上卡住。
 
-**VmaxRL** 在现代 JAX 栈（`jax 0.12.1`、`mujoco-warp 3.17.0`、`playground 0.2.0`、`brax 0.14.2`）上把 `L` 条彼此独立的 `(seed, hyperparameter)` **通道（lane）**融进单个编译后的 GPU 程序，并在整次在线与离线训练中强制验证逐位隔离（换掉其他所有邻居通道的种子与超参数，被测通道的 `NEIGHBOUR` `maxdiff == 0.0`）。
+**VmaxRL** 在现代 JAX 栈（`jax 0.12.1`、`mujoco-warp 3.17.0`、`playground 0.2.0`、`brax 0.14.2`）上把 `L` 条彼此独立的 `(seed, hyperparameter)` **通道**（lane）融进单个编译后的 GPU 程序，并在整次在线与离线训练中强制验证逐位隔离（换掉其他所有邻居通道的种子与超参数，被测通道的 `NEIGHBOUR` `maxdiff == 0.0`）。
 
 ```python
 from vmaxrl import boot
@@ -68,7 +68,7 @@ print(report.throughput["steady_grid_fps"])                   # 单张 A100 80GB
 - **原生 MuJoCo Warp + MJX 物理后端（`vmaxrl.envs_warp`）**：在 Brax 与 MuJoCo Playground 上统一提供 `physics="mjx" | "warp" | "auto"`，内置零回调图内接触溢出屏蔽（支持 `strict` 调试模式）与经校准的 `nv >= 27` GPU 自动路由（Unitree `G1` 物理步提速最高 **2.16x**、PPO 端到端提速 **2.40x**）。
 - **离线 flow-matching 强化学习（`vmaxrl.offline`）**：纯 JAX / Flax / Optax 实现，含 OGBench `.npz` 序列加载器、BC flow matching（`euler_sample`，可选 Q-gradient guidance）、解耦 IQL critic 与一步策略蒸馏（FQL 路线），已在真实 100 万样本 OGBench `cube-double` 上验过且换邻居隔离严格为 `0.0`。
 
-**适用范围与非目标：**聚焦单卡多通道连续控制、高自由度机器人仿真与离线 flow-matching RL；刻意不做跨环境异构合批、多机分布式训练与 LLM post-training。完整设计文档见 **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**（英文）。
+**适用范围与非目标**：聚焦单卡多通道连续控制、高自由度机器人仿真与离线 flow-matching RL；刻意不做跨环境异构合批、多机分布式训练与 LLM post-training。完整设计文档见 **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**（英文）。
 
 ## 快速上手
 
