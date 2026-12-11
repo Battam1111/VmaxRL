@@ -1,0 +1,19 @@
+VmaxRL
+Copyright 2026 Yanjun Chen
+
+This product includes software from jaxued (https://github.com/DramaCow/jaxued),
+licensed under the Apache License, Version 2.0. Copyright the jaxued authors
+(Samuel Coward, Michael Beukman, Jakob Foerster). The carried and modified file is
+src/vmaxrl/_vendor/jaxued_maze.py; its header names the origin commit and every change.
+
+This product includes software derived from purejaxrl (https://github.com/luchris429/purejaxrl),
+licensed under the Apache License, Version 2.0. Copyright 2023 Chris Lu. The family in
+src/vmaxrl/algos_ppo_cat.py follows that project's PPO update operation for operation; its
+header names the origin commit.
+
+This product includes software derived from dm_control
+(https://github.com/google-deepmind/dm_control), licensed under the Apache License,
+Version 2.0. Copyright 2020 The dm_control Authors. src/vmaxrl/envs_dog.py transcribes the
+task logic of dm_control/suite/dog.py; its header names the origin commits. The dog model
+(dog.xml, dog_assets/, common/) is not carried in this product: it is read from a dm_control
+checkout or install at run time.

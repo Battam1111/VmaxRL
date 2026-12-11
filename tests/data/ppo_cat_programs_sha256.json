@@ -1,0 +1,38 @@
+{
+ "cpu|jax-0.4.35": {
+  "default": {
+   "act_explore": "cbe0a639700be090d5e897e0b92243ce44b9f629716254843faaeca93305a4f9",
+   "act_greedy": "55b5819bb947c05e99b438ee6dfc3c49271bfeeca3e2770b47f49a74e983efa7",
+   "init": "033b4d84fe5c4d133d01bcba305702c44d20f9b2081d617085c5498d8f929242",
+   "pool_insert": "3da8f7c1088bb6da01c2865c10f93e571a3513de52e6727ada32b46252ffc74f",
+   "update_folded": "5f3ee917a28e974f503597bba310fc8a61f79640e3e6ec4c7008d877503c590a",
+   "update_traced": "2b2f063c2f83ed204f300f7c24c8225576b2c0f02a7fe133ce726dcaf73afc55"
+  },
+  "kelvin": {
+   "act_explore": "cbe0a639700be090d5e897e0b92243ce44b9f629716254843faaeca93305a4f9",
+   "act_greedy": "55b5819bb947c05e99b438ee6dfc3c49271bfeeca3e2770b47f49a74e983efa7",
+   "init": "033b4d84fe5c4d133d01bcba305702c44d20f9b2081d617085c5498d8f929242",
+   "pool_insert": "3da8f7c1088bb6da01c2865c10f93e571a3513de52e6727ada32b46252ffc74f",
+   "update_folded": "996334aa62649979cc8a00cb5199e96d88a12be099adf8802d2d6e06fc693451",
+   "update_traced": "1e1a50563f22822861299aa436f98e45a04493bac8aae8a336c5c52e87d394eb"
+  }
+ },
+ "gpu|jax-0.4.35": {
+  "default": {
+   "act_explore": "05686becc0c95a33e796c5cc0b9af59dbbff118081289f68fbecdac0ed5e71d5",
+   "act_greedy": "55b5819bb947c05e99b438ee6dfc3c49271bfeeca3e2770b47f49a74e983efa7",
+   "init": "4c4e222b5293f84bb91f48842bbaed6f719d019292afc738aad8707d318b6645",
+   "pool_insert": "3da8f7c1088bb6da01c2865c10f93e571a3513de52e6727ada32b46252ffc74f",
+   "update_folded": "918a71f453441fbb984f0c3ac8a92b45150761674043fd9ebff943f3f14cfc86",
+   "update_traced": "dd29d3dd4cfda533509c3e3538bd81d8f094d86856e22f864f85a4e540aa5fe4"
+  },
+  "kelvin": {
+   "act_explore": "05686becc0c95a33e796c5cc0b9af59dbbff118081289f68fbecdac0ed5e71d5",
+   "act_greedy": "55b5819bb947c05e99b438ee6dfc3c49271bfeeca3e2770b47f49a74e983efa7",
+   "init": "4c4e222b5293f84bb91f48842bbaed6f719d019292afc738aad8707d318b6645",
+   "pool_insert": "3da8f7c1088bb6da01c2865c10f93e571a3513de52e6727ada32b46252ffc74f",
+   "update_folded": "a44b03f933063e35edc0d1fa82ef6527bc8353567b3668af14239ce25f895ff3",
+   "update_traced": "8e63f4a8e6da53eae440688bf78fe37327effe1e347aaeeb1783b985046c293c"
+  }
+ }
+}

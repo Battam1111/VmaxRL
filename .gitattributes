@@ -1,0 +1,22 @@
+# NO LINE-ENDING CONVERSION, ANYWHERE, EVER.
+#
+# This is not a style preference. Byte identity IS this repository's product: nine of the
+# eleven files in src/vmaxrl/ are byte-identical copies of the accepted engine, and
+# the provenance check proves that by md5. Git's EOL conversion rewrites
+# bytes on checkout, so it does not merely annoy the gate -- it breaks it completely.
+#
+# MEASURED, not feared (2026-08-05). Committed without this file, then cloned fresh on a
+# machine with Git for Windows' DEFAULT core.autocrlf=true:
+#
+#     algos.py   clone=f8438c89f28109ab0ffdf0ce1e24f4e8
+#                required=88a691229888bb44517c96eee9bc97a3   *** MISMATCH ***
+#     VERDICT: FAIL   (11 of 11 files, every verbatim module plus cli.py and __main__.py)
+#
+# Every Windows clone would have failed the project's own headline gate on first run, with
+# nothing actually wrong with the code. With this file the same clone reports
+# VERDICT: PASS -- 11/11 declared files match.
+#
+# `-text` (rather than `text=auto eol=lf`) is deliberate: it tells git to do NO conversion
+# in either direction, so what is committed is what is checked out, on every platform. It
+# does not mark files binary -- diff and merge still work normally.
+* -text

@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 490" width="960" height="490" role="img" aria-label="VmaxRL Architecture, MuJoCo Warp Crossover, and BF16 CUDA SAC Kernels">
+  <style>
+    .f { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .m { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  </style>
+  <rect x="0.75" y="0.75" width="958.5" height="488.5" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text class="f" x="28" y="32" font-size="16.5" font-weight="700" fill="#0F172A">How VmaxRL Fuses L Isolated Lanes into One GPU Program</text>
+  <text class="f" x="28" y="50" font-size="11.5" fill="#64748B">One compilation, zero cross-lane coupling, automatic physics routing, and Tensor Core CUDA SAC updates</text>
+  <rect x="24" y="64" width="912" height="122" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="40" y="80" width="176" height="90" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text class="f" x="52" y="99" font-size="11.5" font-weight="700" fill="#0F172A">LaneSpec (L lanes)</text>
+  <rect x="52" y="110" width="152" height="14" rx="3" fill="#DBEAFE"/>
+  <rect x="52" y="110" width="4" height="14" rx="1.5" fill="#2563EB"/>
+  <text class="m" x="62" y="120.5" font-size="9.5" fill="#334155">Lane 0 · seed 0, hp₀</text>
+  <rect x="52" y="128" width="152" height="14" rx="3" fill="#DBEAFE"/>
+  <rect x="52" y="128" width="4" height="14" rx="1.5" fill="#2563EB"/>
+  <text class="m" x="62" y="138.5" font-size="9.5" fill="#334155">Lane 1 · seed 1, hp₁</text>
+  <rect x="52" y="146" width="152" height="14" rx="3" fill="#DBEAFE"/>
+  <rect x="52" y="146" width="4" height="14" rx="1.5" fill="#2563EB"/>
+  <text class="m" x="62" y="156.5" font-size="9.5" fill="#334155">Lane L-1 · seed L-1</text>
+  <line x1="216" y1="125" x2="246" y2="125" stroke="#2563EB" stroke-width="1.8"/>
+  <polygon points="246,120.5 254,125 246,129.5" fill="#2563EB"/>
+  <rect x="256" y="75" width="444" height="100" rx="9" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6" stroke-dasharray="5 3"/>
+  <rect x="268" y="67" width="218" height="16" rx="4" fill="#EFF6FF"/>
+  <text class="m" x="276" y="78.5" font-size="10" font-weight="700" fill="#1D4ED8">SINGLE FUSED jax.jit (vmap + scan)</text>
+  <rect x="270" y="90" width="196" height="74" rx="7" fill="#F8FAFC" stroke="#0F766E" stroke-width="1.2"/>
+  <text class="f" x="282" y="108" font-size="11" font-weight="700" fill="#0F766E">Auto Physics (envs_warp)</text>
+  <text class="m" x="282" y="125" font-size="9.5" fill="#334155">nv &lt; 27  -&gt; MJX</text>
+  <text class="m" x="282" y="140" font-size="9.5" font-weight="700" fill="#0F172A">nv &gt;= 27 -&gt; MuJoCo Warp</text>
+  <text class="f" x="282" y="155" font-size="9" fill="#64748B">In-graph overflow masking (0 NaN)</text>
+  <line x1="468" y1="127" x2="486" y2="127" stroke="#64748B" stroke-width="1.5"/>
+  <polygon points="484,123.5 490,127 484,130.5" fill="#64748B"/>
+  <rect x="492" y="90" width="196" height="74" rx="7" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.2"/>
+  <text class="f" x="504" y="108" font-size="11" font-weight="700" fill="#2563EB">Learners &amp; CUDA FFI</text>
+  <text class="m" x="504" y="125" font-size="9.5" font-weight="700" fill="#0F172A">sac_cuda: BF16 ldmatrix</text>
+  <text class="m" x="504" y="140" font-size="9.5" fill="#334155">PPO / TD3 / DQN / Offline</text>
+  <text class="f" x="504" y="155" font-size="9" fill="#64748B">CUDA-graph capture + XLA fallback</text>
+  <line x1="700" y1="125" x2="730" y2="125" stroke="#2563EB" stroke-width="1.8"/>
+  <polygon points="730,120.5 738,125 730,129.5" fill="#2563EB"/>
+  <rect x="740" y="80" width="180" height="90" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text class="f" x="752" y="99" font-size="11.5" font-weight="700" fill="#0F172A">Verified Outputs</text>
+  <rect x="752" y="109" width="156" height="22" rx="4" fill="#CCFBF1"/>
+  <text class="m" x="760" y="123.5" font-size="10" font-weight="700" fill="#0F766E">max |Δ| == 0.0 (bit-exact)</text>
+  <text class="f" x="752" y="146" font-size="9.5" fill="#334155">Executable reuse (~3.5 s)</text>
+  <text class="f" x="752" y="161" font-size="9.5" fill="#64748B">Anytime-valid stats (avstat)</text>
+  <rect x="24" y="202" width="454" height="254" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text class="f" x="40" y="226" font-size="13" font-weight="700" fill="#0F172A">MuJoCo Warp vs. MJX Speedup by Model DOF (nv)</text>
+  <text class="f" x="40" y="242" font-size="10" fill="#64748B">A100 80GB ABAB calibration · physics="auto" switches at nv &gt;= 27</text>
+  <rect x="259.5" y="260.0" width="198.5" height="152.0" fill="#CCFBF1" fill-opacity="0.45"/>
+  <line x1="259.5" y1="260.0" x2="259.5" y2="412.0" stroke="#0F766E" stroke-width="1.3" stroke-dasharray="4 3"/>
+  <text class="f" x="450.0" y="403.0" text-anchor="end" font-size="9.5" font-weight="700" fill="#0F766E">Warp zone (nv &gt;= 27)</text>
+  <text class="f" x="80.0" y="274.0" font-size="9.5" fill="#64748B">MJX zone (nv &lt; 27)</text>
+  <line x1="72.0" y1="412.0" x2="458.0" y2="412.0" stroke="#E2E8F0" stroke-width="0.8" />
+  <text class="m" x="65.0" y="415.5" text-anchor="end" font-size="9.5" fill="#64748B">0.0x</text>
+  <line x1="72.0" y1="383.9" x2="458.0" y2="383.9" stroke="#E2E8F0" stroke-width="0.8" />
+  <text class="m" x="65.0" y="387.4" text-anchor="end" font-size="9.5" fill="#64748B">0.5x</text>
+  <line x1="72.0" y1="355.7" x2="458.0" y2="355.7" stroke="#334155" stroke-width="1.1" stroke-dasharray="3 3"/>
+  <text class="m" x="65.0" y="359.2" text-anchor="end" font-size="9.5" fill="#334155">1.0x</text>
+  <line x1="72.0" y1="327.6" x2="458.0" y2="327.6" stroke="#E2E8F0" stroke-width="0.8" />
+  <text class="m" x="65.0" y="331.1" text-anchor="end" font-size="9.5" fill="#64748B">1.5x</text>
+  <line x1="72.0" y1="299.4" x2="458.0" y2="299.4" stroke="#E2E8F0" stroke-width="0.8" />
+  <text class="m" x="65.0" y="302.9" text-anchor="end" font-size="9.5" fill="#64748B">2.0x</text>
+  <line x1="72.0" y1="271.3" x2="458.0" y2="271.3" stroke="#E2E8F0" stroke-width="0.8" />
+  <text class="m" x="65.0" y="274.8" text-anchor="end" font-size="9.5" fill="#64748B">2.5x</text>
+  <line x1="116.1" y1="412.0" x2="116.1" y2="416.0" stroke="#64748B" stroke-width="1"/>
+  <text class="m" x="116.1" y="428.0" text-anchor="middle" font-size="9.5" font-weight="400" fill="#64748B">14</text>
+  <line x1="182.3" y1="412.0" x2="182.3" y2="416.0" stroke="#64748B" stroke-width="1"/>
+  <text class="m" x="182.3" y="428.0" text-anchor="middle" font-size="9.5" font-weight="400" fill="#64748B">20</text>
+  <line x1="259.5" y1="412.0" x2="259.5" y2="416.0" stroke="#0F766E" stroke-width="1.4"/>
+  <text class="m" x="259.5" y="428.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0F766E">27</text>
+  <line x1="347.7" y1="412.0" x2="347.7" y2="416.0" stroke="#64748B" stroke-width="1"/>
+  <text class="m" x="347.7" y="428.0" text-anchor="middle" font-size="9.5" font-weight="400" fill="#64748B">35</text>
+  <line x1="424.9" y1="412.0" x2="424.9" y2="416.0" stroke="#64748B" stroke-width="1"/>
+  <text class="m" x="424.9" y="428.0" text-anchor="middle" font-size="9.5" font-weight="400" fill="#64748B">42</text>
+  <text class="f" x="265.0" y="444.0" text-anchor="middle" font-size="10" fill="#64748B">Generalized coordinates (DOF nv)</text>
+  <polyline points="116.1,397.3 215.4,371.2 259.5,348.8 281.5,317.3 347.7,290.2 380.8,341.2" fill="none" stroke="#2563EB" stroke-width="2.2"/>
+  <circle cx="116.1" cy="397.3" r="4.8" fill="#64748B" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text class="f" x="116.1" y="386.3" text-anchor="start" font-size="9.5" font-weight="600" fill="#64748B">ant (0.26x)</text>
+  <circle cx="215.4" cy="371.2" r="4.8" fill="#64748B" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text class="f" x="221.4" y="386.2" text-anchor="start" font-size="9.5" font-weight="600" fill="#64748B">humanoid (0.72x)</text>
+  <circle cx="259.5" cy="348.8" r="4.8" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text class="f" x="251.5" y="338.8" text-anchor="end" font-size="9.5" font-weight="600" fill="#0F172A">HumanoidWalk (1.12x)</text>
+  <circle cx="281.5" cy="317.3" r="4.8" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text class="f" x="273.5" y="307.3" text-anchor="end" font-size="9.5" font-weight="600" fill="#0F172A">T1 (1.68x)</text>
+  <circle cx="347.7" cy="290.2" r="4.8" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text class="f" x="347.7" y="279.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">G1 (2.16x)</text>
+  <circle cx="380.8" cy="341.2" r="4.8" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text class="f" x="388.8" y="345.2" text-anchor="start" font-size="9.5" font-weight="600" fill="#0F172A">Apollo (1.26x)</text>
+  <rect x="492" y="202" width="444" height="254" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text class="f" x="508" y="226" font-size="13" font-weight="700" fill="#0F172A">Fused SAC CUDA Kernel Latency (us/update, lower is better)</text>
+  <text class="f" x="508" y="242" font-size="10" fill="#64748B">A100-SXM4-80GB · 256 updates/call · 0 bytes register spill · 0.0 bit-exact isolation</text>
+  <rect x="508" y="252" width="9" height="9" rx="2" fill="#2563EB"/>
+  <text class="f" x="521" y="260" font-size="9.5" font-weight="600" fill="#334155">BF16 ldmatrix CUDA</text>
+  <rect x="634" y="252" width="9" height="9" rx="2" fill="#0F766E"/>
+  <text class="f" x="647" y="260" font-size="9.5" fill="#334155">TF32 CUDA</text>
+  <rect x="718" y="252" width="9" height="9" rx="2" fill="#94A3B8"/>
+  <text class="f" x="731" y="260" font-size="9.5" fill="#64748B">XLA bfloat16</text>
+  <text class="m" x="508" y="295" font-size="10.5" font-weight="700" fill="#0F172A">ant  L=8</text>
+  <rect x="576" y="276" width="105.3" height="10" rx="2.5" fill="#94A3B8"/>
+  <text class="m" x="687.3" y="284.5" font-size="9.5" fill="#64748B">733 us</text>
+  <rect x="576" y="288" width="50.1" height="10" rx="2.5" fill="#0F766E"/>
+  <text class="m" x="632.1" y="296.5" font-size="9.5" fill="#0F766E">349 us</text>
+  <rect x="576" y="300" width="43.0" height="11" rx="2.5" fill="#2563EB"/>
+  <text class="m" x="625.0" y="309" font-size="10" font-weight="700" fill="#0F172A">298.9 us</text>
+  <rect x="874" y="287" width="48" height="17" rx="8.5" fill="#EFF6FF"/>
+  <text class="f" x="898" y="298.5" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">2.45x</text>
+  <text class="m" x="508" y="339" font-size="10.5" font-weight="700" fill="#0F172A">ant  L=16</text>
+  <rect x="576" y="320" width="173.2" height="10" rx="2.5" fill="#94A3B8"/>
+  <text class="m" x="755.2" y="328.5" font-size="9.5" fill="#64748B">1204 us</text>
+  <rect x="576" y="332" width="89.2" height="10" rx="2.5" fill="#0F766E"/>
+  <text class="m" x="671.2" y="340.5" font-size="9.5" fill="#0F766E">621 us</text>
+  <rect x="576" y="344" width="75.9" height="11" rx="2.5" fill="#2563EB"/>
+  <text class="m" x="657.9" y="353" font-size="10" font-weight="700" fill="#0F172A">527.6 us</text>
+  <rect x="874" y="331" width="48" height="17" rx="8.5" fill="#EFF6FF"/>
+  <text class="f" x="898" y="342.5" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">2.28x</text>
+  <text class="m" x="508" y="383" font-size="10.5" font-weight="700" fill="#0F172A">h1   L=8</text>
+  <rect x="576" y="364" width="150.3" height="10" rx="2.5" fill="#94A3B8"/>
+  <text class="m" x="732.3" y="372.5" font-size="9.5" fill="#64748B">1045 us</text>
+  <rect x="576" y="376" width="67.8" height="10" rx="2.5" fill="#0F766E"/>
+  <text class="m" x="649.8" y="384.5" font-size="9.5" fill="#0F766E">471 us</text>
+  <rect x="576" y="388" width="58.4" height="11" rx="2.5" fill="#2563EB"/>
+  <text class="m" x="640.4" y="397" font-size="10" font-weight="700" fill="#0F172A">406.4 us</text>
+  <rect x="874" y="375" width="48" height="17" rx="8.5" fill="#EFF6FF"/>
+  <text class="f" x="898" y="386.5" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">2.57x</text>
+  <text class="m" x="508" y="427" font-size="10.5" font-weight="700" fill="#0F172A">h1   L=16</text>
+  <rect x="576" y="408" width="257.6" height="10" rx="2.5" fill="#94A3B8"/>
+  <text class="m" x="839.6" y="416.5" font-size="9.5" fill="#64748B">1792 us</text>
+  <rect x="576" y="420" width="122.6" height="10" rx="2.5" fill="#0F766E"/>
+  <text class="m" x="704.6" y="428.5" font-size="9.5" fill="#0F766E">853 us</text>
+  <rect x="576" y="432" width="104.7" height="11" rx="2.5" fill="#2563EB"/>
+  <text class="m" x="686.7" y="441" font-size="10" font-weight="700" fill="#0F172A">728.4 us</text>
+  <rect x="874" y="419" width="48" height="17" rx="8.5" fill="#EFF6FF"/>
+  <text class="f" x="898" y="430.5" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">2.46x</text>
+  <text class="f" x="28" y="476" font-size="10" fill="#64748B">All readings from core-v1.22.0 on NVIDIA A100 80GB; CUDA kernels fall back silently to XLA when no GPU or nvcc toolchain is present.</text>
+</svg>

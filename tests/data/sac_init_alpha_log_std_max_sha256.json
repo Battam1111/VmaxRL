@@ -1,0 +1,7 @@
+{
+ "cpu|jax-0.4.35|Intel(R) Core(TM) i7-14700K": {
+  "after_updates": "ff9de9f618a089dd647e008c50305eb113c09d2969ece3a05c4e930ed13d3be6",
+  "init_state": "e4898b19f37fe8553274ca9e96a0688c2f503292d3eb5010a6cf945db648fa32",
+  "n_updates": 4
+ }
+}

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use VmaxRL in your research, please cite it using the metadata below."
+type: software
+title: "VmaxRL"
+version: 0.1.0
+date-released: 2026-12-11
+license: Apache-2.0
+repository-code: "https://github.com/Battam1111/VmaxRL"
+url: "https://github.com/Battam1111/VmaxRL"
+abstract: >-
+  High-throughput JAX engine for reinforcement learning and robotics: single-JIT
+  multi-lane sweeps with bit-identical lane isolation, hand-written bfloat16
+  Tensor Core CUDA SAC kernels, native MuJoCo Warp high-DOF physics, and
+  offline flow-matching policies.
+authors:
+  - family-names: Chen
+    given-names: Yanjun
+    orcid: "https://orcid.org/0009-0001-9065-9137"
+keywords:
+  - reinforcement-learning
+  - jax
+  - mujoco-warp
+  - robotics
+  - cuda
+  - flow-matching
+  - offline-rl

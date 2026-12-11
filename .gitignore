@@ -1,0 +1,29 @@
+# Build and run droppings.  This file describes THIS tree and nothing else: it is
+# generated from the shipped file list at build time, so it cannot name a file that
+# is not here.
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+.venv/
+venv/
+
+# Run output: artifacts belong in the results tree the sink was pointed at, never in
+# the repository.
+results*/
+smoke_*/
+*.pkl
+RunReport.json
+HEARTBEAT.json
+engine.log
+
+# docs/ carries exactly the documents this release ships; the exceptions below are
+# derived from the build, not maintained by hand.
+docs/*
+!docs/ARCHITECTURE.md
+!docs/BENCHMARKS.md
+!docs/CONTRACT.md
+!docs/QUICKSTART.md
+!docs/STAT_PROTOCOL.md

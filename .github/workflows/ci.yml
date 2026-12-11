@@ -1,0 +1,65 @@
+# Public CI -- CPU-only, private-tree-free verification for vmaxrl on the modern JAX stack.
+# Runs on every push to main, pull request against main, and manual dispatch.
+#
+# Tests run through tests/run_tests.py (which prints the full executed checklist and exits
+# non-zero on an empty suite), plus public_state_gate.py, CPU example smokes (Brax PPO,
+# Brax SAC, offline flow matching), and wheel build + clean install verification.
+name: ci
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  cpu-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: install package and extras (CPU)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install '.[brax,dev]'
+
+      - name: runtime receipt
+        run: |
+          python -c "import jax, jaxlib, flax, optax, brax, mujoco, numpy; print('jax', jax.__version__, 'jaxlib', jaxlib.__version__, 'flax', flax.__version__, 'optax', optax.__version__, 'brax', brax.__version__, 'mujoco', mujoco.__version__, 'numpy', numpy.__version__, 'backend', jax.default_backend())"
+
+      - name: inert import check
+        run: |
+          python -c "import sys, vmaxrl; assert 'jax' not in sys.modules and 'vmaxrl.offline' not in sys.modules; print('inert import OK', vmaxrl.ENGINE_VERSION)"
+
+      - name: public state gate
+        run: python tools/public_state_gate.py
+
+      - name: unit and isolation test suite (checklist-enforced)
+        env:
+          JAX_PLATFORMS: cpu
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python tests/run_tests.py
+
+      - name: CPU example smokes (Brax PPO, Brax SAC, offline flow)
+        env:
+          JAX_PLATFORMS: cpu
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python examples/brax_ppo_8lane.py --cpu --backend positional --lanes 2 --steps 512 --envs 8 --rollout 16 --out /tmp/ci_brax_ppo
+          python examples/brax_sac_8lane.py --cpu --backend positional --lanes 2 --steps 64 --envs 8 --out /tmp/ci_brax_sac
+          python examples/offline_flow_ogbench.py --synthetic --cpu --lanes 2 --steps 400 --chunk 200 --out /tmp/ci_offline_flow
+
+      - name: build sdist + wheel and verify CLI entry point
+        run: |
+          python -m pip install build
+          python -m build
+          ls -la dist/
+          python -m pip install --force-reinstall --no-deps dist/*.whl
+          python -m vmaxrl --help > /dev/null && echo "python -m vmaxrl OK"

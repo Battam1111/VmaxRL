@@ -1,0 +1,103 @@
+{
+ "_comment": "sha256 of canonical(Lowered.as_text()) for every top-level program engine.run compiles, recorded from main at a7a90d4 (work order K2, 2026-10-05) on the relay machine; ppo's mu re-recorded at work order P (2026-10-05, commit 265858c: ppo declares A12 and bootstraps from next_obs; its other seven entries unchanged); ppo's and sac's mu re-recorded on the relay CPU at work order DC1 (2026-10-06: mu no longer donates or returns the pool; the other 15 CPU entries unchanged; the GPU mu entries are re-recorded by DC1's GPU job); ppo's and sac's eval_merged re-recorded on the relay CPU and GPU at work order CN1 (2026-10-08, commit ecec528f: canonical() now renumbers quoted helper names such as @\"<lambda>_35\"; no verdict changes, the other 30 entries unchanged); see tests/test_existing_programs_unchanged.py; ppo_h1walk and sac_h1walk (ppo and sac on h1-walk, CPU only) added at work order SP2 (2026-10-06): recorded with --h1 from main 4f5cb9c and from the SP2 merge 9e93dd1, identical; their eval_merged re-recorded at the SP2 merge with main a52b9dc0 (2026-10-08, merge c5c7ff7a, with CN1's canonical(): only the quoted helper numbering changed, ppo_h1walk equals CN1's offline value 629ff8e57322, the other 15 h1walk entries unchanged); work order BD1 (2026-10-10, commit 96372c6c: sac's default compute_dtype is \"bfloat16\"): the programs sac and sac_h1walk compiled before BD1 kept under sac_float32 and sac_h1walk_float32 (compute_dtype=\"float32\" set explicitly; recorded on the relay CPU from 96372c6c, equal entry for entry to the pre-BD1 sac and sac_h1walk), sac and sac_h1walk re-recorded at the new default (CPU: act_explore, eval_merged and mu changed, the other six entries of each unchanged)",
+ "cpu|jax-0.4.35": {
+  "ppo": {
+   "act_explore": "16543512d6b28e7e0ce210b16e1ec0d2d1901972fc642742eb7dffe1ad2a84cd",
+   "batch_reset": "0cad1651009331bfcbb4b63d9ce3a0e4b56c6edabd5bc3f8803aa1223fe87475",
+   "batch_step": "bf7bf77ac184b23d31d09594ad8dd57bf8312ec586b1261bb54962de38b24aa5",
+   "eval_merged": "0ab97c6f46216e74eb7a2cd5282132a3cfcd7da979e7d856e4f4ece68714e35f",
+   "insert_grid": "3823030cd0a0eeae4b01e39afaedd293813604a9cf9e1c6e0390e7702c7020bd",
+   "mu": "1fa28770eaf121df5c69d9e9fc1379be0e018ab8ab07c4699146b03b1d0cd9ab",
+   "post_step": "11abbc7711053a0613ab658216da86f3cfcd69ee082c80169e7fc2a79975608a",
+   "split_lane2": "317f093fd690e046b9755e139929348e99524bc0965613d48b934d538a1f6933"
+  },
+  "ppo_h1walk": {
+   "act_explore": "8440e6f4463235804235df31ea20ecf418bd7e88d1313b50ae9cb62c5e5caa43",
+   "batch_reset": "6eefdd501cab03d9f48fa0cb933a5b07854acc527b6258e2eff05354b369a479",
+   "batch_step": "6baa769c8a95bc06e710e5bd82a1d1afd46086593abb3cff2aac91dc1a6c325d",
+   "eval_merged": "629ff8e57322b522a2b068a44c4e9ef430bb0846d0af45361d2f0b7985d0b892",
+   "insert_grid": "7c07f45c26e3d11e36d8bc0df391d8aebe25b1c9e9b2467328c129a7fb54e676",
+   "mu": "3e32cf0ddc9146050c8503ea57d70b0d4e78e7adf42a203396ea0c7e80f5931c",
+   "post_step": "53b83b88d651244de6e91705774068c611a7a8fef7d99841198d4f0c8c4ebfe6",
+   "split_lane2": "317f093fd690e046b9755e139929348e99524bc0965613d48b934d538a1f6933"
+  },
+  "sac": {
+   "act_explore": "7e005ec9b1b1feed96f4256fa2cafcaeab7de3f0cec3eb422f9d01f2dd980ff8",
+   "act_warmup": "57ff638f151d0786515dd5743a0e9608b968c2a8ad33550f2710be4d50384e2c",
+   "batch_reset": "07e7b1052d6126941e40240d0e4b4789f0accbeda7d545fce4a1a022c14c4442",
+   "batch_step": "951ce2c607169bdb9b9bf3c7e5180699d0bf218b11b53c74d4fd718139e25e98",
+   "eval_merged": "4f1356e094546f798755f0d49c905d55a16087ed4d38786ed2bc121dcdabe8aa",
+   "insert_grid": "87008b96d8cf2e9859bbd7b66590c1f79e2d3e099a2dcf2939883389e18624dd",
+   "mu": "3f6fccab81990b0631d76902cfa6dd49fc50dbb7c435c0367b9b784ad92ea5eb",
+   "post_step": "fbb54b2af64d16595d2232df7336ca8352d1c48e374e238eab4bbc77d8e9711f",
+   "split_lane2": "317f093fd690e046b9755e139929348e99524bc0965613d48b934d538a1f6933"
+  },
+  "sac_float32": {
+   "act_explore": "c7a4fc57e2495487c83e9855dee067251d3a7630d2fbf4bf66dcda4fb6af2de6",
+   "act_warmup": "57ff638f151d0786515dd5743a0e9608b968c2a8ad33550f2710be4d50384e2c",
+   "batch_reset": "07e7b1052d6126941e40240d0e4b4789f0accbeda7d545fce4a1a022c14c4442",
+   "batch_step": "951ce2c607169bdb9b9bf3c7e5180699d0bf218b11b53c74d4fd718139e25e98",
+   "eval_merged": "7e6a5a0c987f1e731459f9ffee7e0200abdf2f2014b7a450faefa99d597c73ea",
+   "insert_grid": "87008b96d8cf2e9859bbd7b66590c1f79e2d3e099a2dcf2939883389e18624dd",
+   "mu": "86d88d9a2329f95715a8113f55f8d19309fe867517c9e80e7d6c3f8934283554",
+   "post_step": "fbb54b2af64d16595d2232df7336ca8352d1c48e374e238eab4bbc77d8e9711f",
+   "split_lane2": "317f093fd690e046b9755e139929348e99524bc0965613d48b934d538a1f6933"
+  },
+  "sac_h1walk": {
+   "act_explore": "feca4688ff2638f8297c7ebac429fe9d94f3633f161992efcb8f51ae33dd48b3",
+   "act_warmup": "5dc0c9df7e785806784c934b2c981011c9983d76417d5c69c0ee11a6bb1d9597",
+   "batch_reset": "706d7b8eb55b9899fa243721e9226f72632084d465c257250e56829b94e1ffca",
+   "batch_step": "2008979519675f9e793ef497a69f4e8ce0634639e99fa6c27fa3e5d953cf7a0e",
+   "eval_merged": "ef2cb2b4935fe9df8cbbf67b5775da2b9c4c54a28c8d09bfa0dde1b397b0049e",
+   "insert_grid": "6c9158ac63f284a0b450f92ba2d7f512b827cc397f73a253f99b0ca7df522cc1",
+   "mu": "e8a26a8471df60a90d0a73612082df49505a3246ee7c1d239fcc07246d47edb6",
+   "post_step": "58b6c2f268765f17c67bf06e3e4ea0bfc9800f857a9c2e34069deca4eee5976e",
+   "split_lane2": "317f093fd690e046b9755e139929348e99524bc0965613d48b934d538a1f6933"
+  },
+  "sac_h1walk_float32": {
+   "act_explore": "1d323b8cd79aca6d9d331e8939f8a969a0d422ee06d7fe73286ca8848a31b310",
+   "act_warmup": "5dc0c9df7e785806784c934b2c981011c9983d76417d5c69c0ee11a6bb1d9597",
+   "batch_reset": "706d7b8eb55b9899fa243721e9226f72632084d465c257250e56829b94e1ffca",
+   "batch_step": "2008979519675f9e793ef497a69f4e8ce0634639e99fa6c27fa3e5d953cf7a0e",
+   "eval_merged": "4cab572b2a8830fe1c3679b12391ac0073d2892b19e409863e45f03080e7c9f4",
+   "insert_grid": "6c9158ac63f284a0b450f92ba2d7f512b827cc397f73a253f99b0ca7df522cc1",
+   "mu": "270e9cf0cd214157e04ef7ee6612711e7019ab5517ed6efcfa66788ab031f736",
+   "post_step": "58b6c2f268765f17c67bf06e3e4ea0bfc9800f857a9c2e34069deca4eee5976e",
+   "split_lane2": "317f093fd690e046b9755e139929348e99524bc0965613d48b934d538a1f6933"
+  }
+ },
+ "gpu|jax-0.4.35": {
+  "ppo": {
+   "act_explore": "05bd286336eb9cb13e739e124da9dc423d690b42e7f8f3814279257e5e740f8d",
+   "batch_reset": "e7b97c50f338b95efd863121cf7384b6bcee1563b66f995b025ca06a0717baa6",
+   "batch_step": "bf7bf77ac184b23d31d09594ad8dd57bf8312ec586b1261bb54962de38b24aa5",
+   "eval_merged": "d3a281dd5d10a504a83bacc6a2caeba5d870197a767cae2fb9679394b3e24e0c",
+   "insert_grid": "3823030cd0a0eeae4b01e39afaedd293813604a9cf9e1c6e0390e7702c7020bd",
+   "mu": "1948c0156446eea18e01bb99fbf6f53151382638355c92cec45e3b8d3b5fd606",
+   "post_step": "94158996708d83c64a9bee543be4eaae9e075397dbda957ed071fd73cdf0f047",
+   "split_lane2": "dfb02fba7fc38d5a9cd72dd8232d381b81e33bb877f0d02fea3309ca93cf2158"
+  },
+  "sac": {
+   "act_explore": "5b8bc6009b4b30440945e7d4e84155cc4d5fc90b534a9ef9982beb938c0e48c9",
+   "act_warmup": "2afdda3f6dbd1a51aafc6991fb413e84bf749da45cca4f8f70ab1ce78c9aafb1",
+   "batch_reset": "47288a84bf265c338f1319db8c65e58f5f76453c5712bb0dbcd66b4412553f1e",
+   "batch_step": "951ce2c607169bdb9b9bf3c7e5180699d0bf218b11b53c74d4fd718139e25e98",
+   "eval_merged": "7b4c9824b39fffce8c508afc1e5b98e31b42ef212c3ce11714f6163d0e0e9865",
+   "insert_grid": "87008b96d8cf2e9859bbd7b66590c1f79e2d3e099a2dcf2939883389e18624dd",
+   "mu": "0130e69aad099ef10d2e4482b1380e01e37a183d723c512ac3a27da0ba4b2fe9",
+   "post_step": "218d10cef7c507f5415b4d872ff74af587de6442aa7477f57621042c824877e4",
+   "split_lane2": "dfb02fba7fc38d5a9cd72dd8232d381b81e33bb877f0d02fea3309ca93cf2158"
+  },
+  "sac_float32": {
+   "act_explore": "6ff03450663a29117ba411460f047ba6e1f7d7eb218c0bf8a2dc240a4f721bf2",
+   "act_warmup": "2afdda3f6dbd1a51aafc6991fb413e84bf749da45cca4f8f70ab1ce78c9aafb1",
+   "batch_reset": "47288a84bf265c338f1319db8c65e58f5f76453c5712bb0dbcd66b4412553f1e",
+   "batch_step": "951ce2c607169bdb9b9bf3c7e5180699d0bf218b11b53c74d4fd718139e25e98",
+   "eval_merged": "a6a5fe18dc3a4ec2f41cf5d8d03860ef37b19da4006c72057b928c38aa46a0a3",
+   "insert_grid": "87008b96d8cf2e9859bbd7b66590c1f79e2d3e099a2dcf2939883389e18624dd",
+   "mu": "0673e7c77707ace223a2a5faf3207c5616ec70778335bc7fef0fdef262fbbd88",
+   "post_step": "218d10cef7c507f5415b4d872ff74af587de6442aa7477f57621042c824877e4",
+   "split_lane2": "dfb02fba7fc38d5a9cd72dd8232d381b81e33bb877f0d02fea3309ca93cf2158"
+  }
+ }
+}

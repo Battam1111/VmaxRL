@@ -1,0 +1,69 @@
+{
+ "about": "work order P3W items 3.8 and 3.9: sha256 of canonical() of the lowered reset/step text of the playground family; wiring = HumanoidWalk/HumanoidStand recorded on main without the module, checked with the seven ids installed; new = the seven ViaMakeEnv ids. values = sha256 of the obs and reward bits of reset plus 3 steps (CPU, per processor model). Written by test_envs_humanoid.py --record.",
+ "programs": {
+  "cpu|jax-0.4.35": {
+   "new": {
+    "ApolloJoystickFlatTerrainViaMakeEnv": {
+     "reset": "63d7b50d1823592665bbfaf5d1d69d29ca95a0692bfbadc2272094cedf3ad224",
+     "step": "94240c0c69ca3493f189aeb3d61584f8749f016396c571c379f58d1d6c045539"
+    },
+    "BerkeleyHumanoidJoystickFlatTerrainViaMakeEnv": {
+     "reset": "50c1181b6979c8ece42daecef79b469e5bc887aa6648f9a17254bd577293ccbb",
+     "step": "17a54a0d070825cb4db8a6809576b50aa6ed14ba28d4315fd88867d0249dbc4b"
+    },
+    "G1JoystickFlatTerrainViaMakeEnv": {
+     "reset": "aede12b916b90904515deebc557f9c696c92710b957cf117cfbd8fb05536ce7e",
+     "step": "e4867307e10befdaf6f1790b7132758ca95ce366dbd55aeb9e5b4e09dbb0d2ea"
+    },
+    "H1InplaceGaitTrackingViaMakeEnv": {
+     "reset": "69637b89866d5d2c754c257410c02796955d4be5317972ea14d38cf7d5610e76",
+     "step": "3fef356219020282f3c89ff076388a3e9143a17722725ffe905960bab040f842"
+    },
+    "H1JoystickGaitTrackingViaMakeEnv": {
+     "reset": "d1a2696bf90cb87c9782fa54787f801b7c8403c9ff6ce172e93f4baf20aa9ff5",
+     "step": "31640b27441f262ae24596d2681235f536de056ed75898d355088598077964b1"
+    },
+    "Op3JoystickViaMakeEnv": {
+     "reset": "34d0e5cde6a8c313f31eb4062bddbee632fbe9cd302c32b18ee8166124f08047",
+     "step": "903dee838c6a51d1195e6adcaac13f0f741df81468c7dfb93c112b648ee02a7f"
+    },
+    "T1JoystickFlatTerrainViaMakeEnv": {
+     "reset": "d7fe117d5f90d6ba2dc655a5b33193fef24b85c07377f487ff1a71a30ccbc383",
+     "step": "c009c622a5eae5d073d6c4d5bb0e85bb8f102fecdf256c41f1c5cd8efd337b2a"
+    }
+   },
+   "wiring": {
+    "HumanoidStand": {
+     "reset": "afd5c8328a94c8730505ae9c2b9f3e8631079d9561f0eb21c0430ecea9bba841",
+     "step": "8b7dd52f1861f04e63f16c50879023eab9fbd1fbd1d3478344d3de28c2bc7d56"
+    },
+    "HumanoidWalk": {
+     "reset": "afd5c8328a94c8730505ae9c2b9f3e8631079d9561f0eb21c0430ecea9bba841",
+     "step": "14c7808e50b9e02ab70c3c4266edf69ff13d25b6e88d549caa8e5162814b57db"
+    }
+   }
+  }
+ },
+ "recorded_with": {
+  "new": {
+   "backend": "cpu",
+   "jax": "0.4.35",
+   "processor": "Intel(R) Core(TM) i7-14700K",
+   "tree": "work/P3W-mini working tree (envs_humanoid.py md5 9e3ca11285c0e6e7ec3dc7d18806e75e)",
+   "vmaxrl": "/home/star/Yanjun/vmaxrl_runs/2026-10-10_P3W/w1/tree/01_product/src/vmaxrl"
+  },
+  "wiring": {
+   "backend": "cpu",
+   "jax": "0.4.35",
+   "processor": "Intel(R) Core(TM) i7-14700K",
+   "tree": "main 265d8c31 (git archive), no envs_humanoid",
+   "vmaxrl": "/home/star/Yanjun/vmaxrl_runs/2026-10-10_P3W/w1/main/01_product/src/vmaxrl"
+  }
+ },
+ "values": {
+  "cpu|jax-0.4.35|Intel(R) Core(TM) i7-14700K": {
+   "HumanoidStand": "d28dddc2ab3a057a0df49fb42aae95947e75fc5bce713823f8f9c18334e9f0a0",
+   "HumanoidWalk": "e094cefbddd9b6ee7c7be84aba2d391556104fda6116cbc751aebc40fc622861"
+  }
+ }
+}

@@ -1,0 +1,123 @@
+[build-system]
+# FLOOR RAISED 68 -> 77 ON EVIDENCE, not taste.  A `>=68` floor does not mean 68 gets used:
+# pip installs the NEWEST setuptools satisfying it, which is >=77, and that build emitted
+# three deprecation warnings (license table, tool.setuptools.license-files, License
+# classifier), all with a 2027-Feb-18 removal date.  So the "compatible" old form was the
+# one that would break, and only in a build env that deliberately pins ancient setuptools.
+# Measured: with >=77 + the PEP 639 form below the sdist builds with zero warnings.
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# NAME: FINAL, `vmaxrl`, decided 2026-08-05 by Captain (an internal memo records both the
+# candidate check and the two decisions that followed it; neither was the memo's own
+# recommendation).  Two renames landed on 2026-08-05, in this order:
+# `equilane` (working name) -> `blitzrl` -> `vmaxrl`.  Each moved the bytes of exactly one
+# shipped file (__main__.py, the only one that names the package); the nine verbatim engine
+# modules and the derived cli.py were untouched by either, which the provenance check
+# proves rather than asserts.
+name = "vmaxrl"
+
+# TWO VERSIONS, DELIBERATELY.  This is the DISTRIBUTION version (PEP 440).  The ENGINE
+# version -- `vmaxrl.ENGINE_VERSION`, currently "core-v1.22.0" -- is a separate identifier
+# with its own bump rules (see src/vmaxrl/version.py: a change that can move a trained
+# number is never a PATCH).  It is not PEP 440 and must not be reused here.
+version = "0.1.0"
+
+description = "High-throughput JAX RL and robotics engine: isolated multi-seed grids in one jax.jit, Tensor Core CUDA SAC, MuJoCo Warp, and offline flow-matching policies."
+requires-python = ">=3.12"
+readme = "README.md"
+
+# LICENSE: DECIDED 2026-08-04 -- Apache-2.0 (an internal memo laid out Apache-2.0 vs MIT;
+# Captain chose Apache-2.0).  LICENSE holds the canonical text VERBATIM, md5
+# 3b83ef96387f14655fc854ddc3c6bd57, fetched from apache.org; the copyright line lives in
+# NOTICE, which is where Apache's own appendix says to put it, so LICENSE stays byte-exact
+# and its unfilled `[yyyy] [name of copyright owner]` placeholder is the proof of that.
+#
+# FORM: PEP 639 -- an SPDX expression plus `license-files`.  Chosen after measuring, not
+# assuming: the older `license = {file = "LICENSE"}` table built with three deprecation
+# warnings under the setuptools a real build actually resolves.  NOTICE is listed here so
+# the attribution file ships in the sdist and the wheel alongside LICENSE.
+# No `License ::` classifier: PEP 639 deprecates those, and the expression below is the
+# machine-readable statement that replaces it.
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# PINS ARE EVIDENCE, NOT TASTE.  The modern stack (Captain, 2026-12-08: the jax 0.4.35 stack is
+# no longer maintained): the versions this tree's test suite and CPU smoke ran against on the
+# relay with Python 3.12 (work order S2; its report and the fully pinned lock of all 114
+# packages are kept in the project records).  jax 0.12.1 requires Python >= 3.12 and pins its jaxlib exactly; flax
+# 0.12 requires jax >= 0.11.1.  Widen only with a gate run behind it.
+dependencies = [
+    "jax==0.12.1",
+    "jaxlib==0.12.1",
+    "flax>=0.12.12,<0.13",
+    "optax>=0.2.9,<0.3",
+    "numpy>=2.2",
+    # filelock is what lets jax APPLY a compilation-cache ceiling.  Without it jax declines
+    # the ceiling as a warning and declines the whole persistent cache with it, so an
+    # install that lacks it silently recompiles from cold on every ignition.  boot.py
+    # guards against exactly that (it withholds the ceiling when filelock is missing, so
+    # the cache stays alive in jax's unbounded mode), which means this dependency is NOT
+    # required for correctness -- it is what upgrades the cache from 'alive' to 'bounded,
+    # with the -atime sidecar seed_local_cache ranks by'.  Declared rather than left to
+    # chance because a default install landing in the degraded mode is how this went
+    # unnoticed before.  NO FLOOR IS INVENTED: 3.32.2 is the version measured to work here
+    # (the 0.10.2 venv) and no lower bound has been tested, so none is asserted.
+    "filelock",
+]
+
+[project.optional-dependencies]
+# Env families.  Neither is required by the core: registry.load_builtins() reports a family
+# whose dependency is missing instead of failing the process.
+#
+# MUJOCO STAYS ON 3.x, ON EVIDENCE.  mujoco 4.0 removed MjModel.geom_solmix, and brax 0.14.2
+# (the newest on PyPI) still reads it in brax.io.mjcf.validate_model, so its positional,
+# spring and generalized pipelines raise AttributeError on any mujoco 4 (brax fixed it on
+# main, 0edcab0d58, 2026-11-28, with no release yet).  playground 1.x needs mujoco >= 4 and is
+# a rewrite on gdm_robotics without the registry, locomotion, dm_control_suite and MjxEnv
+# this package's playground family builds on; playground 0.2.0 is the newest with that API.
+# mujoco-warp 4.x depends on mujoco-core 4.x, which installs the same `mujoco` package as
+# mujoco 3.x, so it is held at 3.17.0 with the rest.
+brax = ["brax==0.14.2", "mujoco==3.17.0", "mujoco-mjx==3.17.0"]
+# `playground` IS the PyPI distribution name of the `mujoco_playground` import package
+# (verified: importlib.metadata.packages_distributions()["mujoco_playground"] == ["playground"]).
+playground = ["playground==0.2.0", "mujoco==3.17.0", "mujoco-mjx==3.17.0",
+              "mujoco-warp==3.17.0", "warp-lang==1.20.0"]
+# GPU plugins for jax (pick one).  jax's own requirement: NVIDIA driver >= 525 for cuda12,
+# >= 580 for cuda13 (which also needs sm_75 or newer).  warp-lang's PyPI wheels are built
+# with CUDA 13 and need driver >= 580 too; on a CUDA 12 driver, warp needs its +cu12 wheel
+# from NVIDIA's GitHub releases (not on PyPI).
+cuda12 = ["jax[cuda12]==0.12.1"]
+cuda13 = ["jax[cuda13]==0.12.1"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+vmaxrl = "vmaxrl.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Battam1111/VmaxRL"
+Repository = "https://github.com/Battam1111/VmaxRL"
+Issues = "https://github.com/Battam1111/VmaxRL/issues"
+Documentation = "https://github.com/Battam1111/VmaxRL/tree/main/docs"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# The SAC CUDA kernels' sources travel with the package (they are built on the user's machine when no
+# prebuilt library matches; vmaxrl/sac_cuda/build.py).  _prebuilt/ is empty in the source tree.
+[tool.setuptools.package-data]
+"vmaxrl.sac_cuda" = ["cuda/*.cu", "cuda/*.cuh", "_prebuilt/*.so"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
