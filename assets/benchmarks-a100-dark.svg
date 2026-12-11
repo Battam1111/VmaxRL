@@ -16,7 +16,7 @@
   <rect x="24" y="78" width="468" height="356" rx="10" fill="#161B22" stroke="#21262D" stroke-width="1"/>
   <text class="f" x="40" y="102" font-size="13" font-weight="700" fill="#F0F6FC">A. Steady-State Throughput (env steps/s, higher is better)</text>
   <rect x="506" y="78" width="430" height="356" rx="10" fill="#161B22" stroke="#21262D" stroke-width="1"/>
-  <text class="f" x="522" y="102" font-size="13" font-weight="700" fill="#F0F6FC">B. Time-to-Target Wall Clock (seconds, lower is better)</text>
+  <text class="f" x="522" y="102" font-size="13" font-weight="700" fill="#F0F6FC">B. Learning Wall Clock: Target R* &amp; Full Budget (s)</text>
   <text class="f" x="40" y="126" font-size="12" font-weight="700" fill="#F0F6FC">HumanoidWalk (nv=27, Warp) SAC</text>
   <rect x="386.4" y="114" width="91.6" height="17" rx="8.5" fill="#15253E"/>
   <text class="f" x="432.2" y="125.5" text-anchor="middle" font-size="10" font-weight="700" fill="#79C0FF">9.34x faster</text>
@@ -72,51 +72,57 @@
   <rect x="136" y="404" width="248" height="14" rx="3" fill="#1C2128"/>
   <rect x="136" y="404" width="228.3" height="14" rx="3" fill="#484F58"/>
   <text class="m" x="392" y="415" font-size="10.5" fill="#8B949E">618,790</text>
-  <text class="f" x="522" y="126" font-size="12" font-weight="700" fill="#F0F6FC">brax:ant SAC -> target R* = 1,586</text>
-  <text class="f" x="522" y="140" font-size="10" fill="#8B949E">Single-seed median across 5 seeds (0 failures)</text>
-  <text class="f" x="522" y="161" font-size="10.5" font-weight="600" fill="#C9D1D9">VmaxRL (BF16 CUDA)</text>
-  <rect x="648" y="150" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="150" width="105.0" height="14" rx="3" fill="#58A6FF"/>
-  <text class="m" x="848" y="161" font-size="10.5" font-weight="600" fill="#F0F6FC">90.2 s</text>
-  <rect x="758.0" y="151" width="74.7" height="12" rx="6" fill="#15253E"/>
-  <text class="f" x="795.3" y="160" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">+53% faster</text>
-  <text class="f" x="522" y="182" font-size="10.5" font-weight="400" fill="#8B949E">Brax (jax 0.12.1)</text>
-  <rect x="648" y="171" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="171" width="160.7" height="14" rx="3" fill="#484F58"/>
-  <text class="m" x="848" y="182" font-size="10.5" font-weight="400" fill="#8B949E">138.1 s</text>
-  <line x1="522" y1="199" x2="920" y2="199" stroke="#21262D" stroke-width="0.8"/>
-  <text class="f" x="522" y="212" font-size="12" font-weight="700" fill="#F0F6FC">brax:ant SAC -> target R* = 444</text>
-  <text class="f" x="522" y="226" font-size="10" fill="#8B949E">Full 2M-step wall: 172.5 s vs rejax 811.2 s</text>
-  <text class="f" x="522" y="247" font-size="10.5" font-weight="600" fill="#C9D1D9">VmaxRL (BF16 CUDA)</text>
-  <rect x="648" y="236" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="236" width="50.3" height="14" rx="3" fill="#58A6FF"/>
-  <text class="m" x="848" y="247" font-size="10.5" font-weight="600" fill="#F0F6FC">26.2 s</text>
-  <rect x="703.3" y="237" width="80.4" height="12" rx="6" fill="#15253E"/>
-  <text class="f" x="743.5" y="246" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">3.17x faster</text>
-  <text class="f" x="522" y="268" font-size="10.5" font-weight="400" fill="#8B949E">rejax 0.1.3</text>
-  <rect x="648" y="257" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="257" width="159.7" height="14" rx="3" fill="#484F58"/>
-  <text class="m" x="848" y="268" font-size="10.5" font-weight="400" fill="#8B949E">83.2 s</text>
-  <line x1="522" y1="285" x2="920" y2="285" stroke="#21262D" stroke-width="0.8"/>
-  <text class="f" x="522" y="298" font-size="12" font-weight="700" fill="#F0F6FC">HumanoidWalk Warp SAC -> R* = 768</text>
-  <text class="f" x="522" y="312" font-size="10" fill="#8B949E">VmaxRL 8/8 runs 0 failures; Brax crashed seed 43 (2/7)</text>
-  <text class="f" x="522" y="333" font-size="10.5" font-weight="600" fill="#C9D1D9">VmaxRL (1 seed)</text>
-  <rect x="648" y="322" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="322" width="113.6" height="14" rx="3" fill="#58A6FF"/>
-  <text class="m" x="848" y="333" font-size="10.5" font-weight="600" fill="#F0F6FC">426.0 s</text>
-  <rect x="766.6" y="323" width="46.2" height="12" rx="6" fill="#15253E"/>
-  <text class="f" x="789.7" y="332" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">8/8 ok</text>
-  <text class="f" x="522" y="354" font-size="10.5" font-weight="400" fill="#8B949E">Brax (1 seed*)</text>
-  <rect x="648" y="343" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="343" width="141.9" height="14" rx="3" fill="#484F58"/>
-  <text class="m" x="848" y="354" font-size="10.5" font-weight="400" fill="#8B949E">532.1 s*</text>
-  <rect x="653.0" y="344" width="86.1" height="12" rx="6" fill="#0D1117" fill-opacity="0.90"/>
-  <text class="f" x="696.0" y="353" text-anchor="middle" font-size="9" font-weight="700" fill="#F97316">2/7 NaN crash</text>
-  <text class="f" x="522" y="375" font-size="10.5" font-weight="600" fill="#34D399">VmaxRL (all 8 seeds)</text>
-  <rect x="648" y="364" width="192" height="14" rx="3" fill="#1C2128"/>
-  <rect x="648" y="364" width="165.7" height="14" rx="3" fill="#34D399"/>
-  <text class="m" x="848" y="375" font-size="10.5" font-weight="600" fill="#F0F6FC">621.4 s</text>
-  <rect x="653.0" y="365" width="86.1" height="12" rx="6" fill="#0D1117" fill-opacity="0.90"/>
-  <text class="f" x="696.0" y="374" text-anchor="middle" font-size="9" font-weight="700" fill="#34D399">8 seeds total</text>
-  <text class="f" x="28" y="454" font-size="10" fill="#8B949E">*Brax HumanoidWalk median excludes 2/7 runs crashed on seed 43 after njmax=128 overflow produced NaNs. Single-seed L=1 PPO favors Brax/PureJaxRL; full tables in docs/BENCHMARKS.md.</text>
+  <text class="f" x="522" y="124" font-size="12" font-weight="700" fill="#F0F6FC">brax:ant SAC -> target R* = 1,586</text>
+  <text class="f" x="522" y="138" font-size="10" fill="#8B949E">Single-seed median across 5 seeds (0 failures)</text>
+  <text class="f" x="522" y="158" font-size="10.5" font-weight="600" fill="#C9D1D9">VmaxRL (BF16 CUDA)</text>
+  <rect x="648" y="147" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="147" width="105.0" height="14" rx="3" fill="#58A6FF"/>
+  <text class="m" x="848" y="158" font-size="10.5" font-weight="600" fill="#F0F6FC">90.2 s</text>
+  <rect x="758.0" y="148" width="74.7" height="12" rx="6" fill="#15253E"/>
+  <text class="f" x="795.3" y="157" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">+53% faster</text>
+  <text class="f" x="522" y="178" font-size="10.5" font-weight="400" fill="#8B949E">Brax (jax 0.12.1)</text>
+  <rect x="648" y="167" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="167" width="160.7" height="14" rx="3" fill="#484F58"/>
+  <text class="m" x="848" y="178" font-size="10.5" font-weight="400" fill="#8B949E">138.1 s</text>
+  <line x1="522" y1="194" x2="920" y2="194" stroke="#21262D" stroke-width="0.8"/>
+  <text class="f" x="522" y="205" font-size="12" font-weight="700" fill="#F0F6FC">brax:ant SAC -> target R* = 444</text>
+  <text class="f" x="522" y="219" font-size="10" fill="#8B949E">Full 2M-step wall: 172.5 s vs rejax 811.2 s</text>
+  <text class="f" x="522" y="239" font-size="10.5" font-weight="600" fill="#C9D1D9">VmaxRL (BF16 CUDA)</text>
+  <rect x="648" y="228" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="228" width="50.3" height="14" rx="3" fill="#58A6FF"/>
+  <text class="m" x="848" y="239" font-size="10.5" font-weight="600" fill="#F0F6FC">26.2 s</text>
+  <rect x="703.3" y="229" width="80.4" height="12" rx="6" fill="#15253E"/>
+  <text class="f" x="743.5" y="238" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">3.17x faster</text>
+  <text class="f" x="522" y="259" font-size="10.5" font-weight="400" fill="#8B949E">rejax 0.1.3</text>
+  <rect x="648" y="248" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="248" width="159.7" height="14" rx="3" fill="#484F58"/>
+  <text class="m" x="848" y="259" font-size="10.5" font-weight="400" fill="#8B949E">83.2 s</text>
+  <line x1="522" y1="275" x2="920" y2="275" stroke="#21262D" stroke-width="0.8"/>
+  <text class="f" x="522" y="286" font-size="12" font-weight="700" fill="#F0F6FC">HumanoidWalk Warp SAC (5M-step budget)</text>
+  <text class="f" x="522" y="300" font-size="10" fill="#8B949E">Time to R*=768 (1-seed) vs full 5M-step wall (8-seed vs 1-seed)</text>
+  <text class="f" x="522" y="320" font-size="10.5" font-weight="600" fill="#C9D1D9">VmaxRL 1s -> R*</text>
+  <rect x="648" y="309" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="309" width="113.6" height="14" rx="3" fill="#58A6FF"/>
+  <text class="m" x="848" y="320" font-size="10.5" font-weight="600" fill="#F0F6FC">426.0 s</text>
+  <rect x="766.6" y="310" width="46.2" height="12" rx="6" fill="#15253E"/>
+  <text class="f" x="789.7" y="319" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">8/8 ok</text>
+  <text class="f" x="522" y="340" font-size="10.5" font-weight="400" fill="#8B949E">Brax 1s* -> R*</text>
+  <rect x="648" y="329" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="329" width="141.9" height="14" rx="3" fill="#484F58"/>
+  <text class="m" x="848" y="340" font-size="10.5" font-weight="400" fill="#8B949E">532.1 s*</text>
+  <rect x="653.0" y="330" width="86.1" height="12" rx="6" fill="#0D1117" fill-opacity="0.90"/>
+  <text class="f" x="696.0" y="339" text-anchor="middle" font-size="9" font-weight="700" fill="#F97316">2/7 NaN crash</text>
+  <text class="f" x="522" y="360" font-size="10.5" font-weight="600" fill="#34D399">VmaxRL 8s (5M)</text>
+  <rect x="648" y="349" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="349" width="165.7" height="14" rx="3" fill="#34D399"/>
+  <text class="m" x="848" y="360" font-size="10.5" font-weight="600" fill="#F0F6FC">621.4 s</text>
+  <rect x="653.0" y="350" width="74.7" height="12" rx="6" fill="#0D1117" fill-opacity="0.90"/>
+  <text class="f" x="690.4" y="359" text-anchor="middle" font-size="9" font-weight="700" fill="#34D399">all 8 seeds</text>
+  <text class="f" x="522" y="380" font-size="10.5" font-weight="400" fill="#8B949E">Brax 1s* (5M)</text>
+  <rect x="648" y="369" width="192" height="14" rx="3" fill="#1C2128"/>
+  <rect x="648" y="369" width="178.0" height="14" rx="3" fill="#484F58"/>
+  <text class="m" x="848" y="380" font-size="10.5" font-weight="400" fill="#8B949E">667.4 s*</text>
+  <rect x="653.0" y="370" width="86.1" height="12" rx="6" fill="#0D1117" fill-opacity="0.90"/>
+  <text class="f" x="696.0" y="379" text-anchor="middle" font-size="9" font-weight="700" fill="#8B949E">1 seed median</text>
+  <text class="f" x="28" y="454" font-size="10" fill="#8B949E">*Brax HumanoidWalk medians exclude 2/7 runs crashed on seed 43 (njmax=128 overflow). L=1 PPO favors Brax/PureJaxRL; full tables in docs/BENCHMARKS.md.</text>
 </svg>

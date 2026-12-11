@@ -41,7 +41,7 @@ print(report.throughput["steady_grid_fps"])                   # 97583.0 steps/s 
 
 ## See It Run
 
-Same NVIDIA A100 80GB GPU, same MuJoCo Warp `HumanoidWalk` (`nv=27`) SAC task, same wall clock: VmaxRL finishes **all 8 isolated seeds in one `jax.jit`** in **621.4 s** (**9.34x** faster than 8-process Brax, 0 crashes), faster than Brax completes a single seed (670.4 s, with 2/7 trials crashing on seed 43 after `njmax=128` overflow).
+Same NVIDIA A100 80GB GPU, same MuJoCo Warp `HumanoidWalk` (`nv=27`) SAC 5M-step budget, same wall clock: VmaxRL finishes **all 8 isolated seeds in one `jax.jit`** in **621.4 s** (**9.34x** faster than 8-process Brax, 0 crashes), faster than Brax completes a single seed (5M-step median **667.4 s** across 4 completed seeds; 2/7 trials crashed on seed 43 after `njmax=128` overflow; video shows the `seed 42` run ending at 670.4 s).
 
 <p align="center">
   <a href="assets/demo-grid-light.gif#gh-light-mode-only"><img src="assets/demo-grid-light.gif#gh-light-mode-only" width="800" alt="Real-time A100 80GB comparison of 8 isolated MuJoCo HumanoidWalk SAC lanes in one jax.jit against Brax"></a><a href="assets/demo-grid-dark.gif#gh-dark-mode-only"><img src="assets/demo-grid-dark.gif#gh-dark-mode-only" width="800" alt="Real-time A100 80GB comparison of 8 isolated MuJoCo HumanoidWalk SAC lanes in one jax.jit against Brax"></a>

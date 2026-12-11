@@ -41,7 +41,7 @@ print(report.throughput["steady_grid_fps"])                   # 単一 A100 80GB
 
 ## 動作デモ
 
-同一の NVIDIA A100 80GB、同一の MuJoCo Warp `HumanoidWalk`（`nv=27`）SAC タスク、同一のウォールクロックで比較しています。VmaxRL は **1 つの `jax.jit` で全 8 シードを 621.4 秒**で完了し（8 プロセス Brax 比 **9.34x** 高速、クラッシュ 0 件）、Brax が 1 シードを完走する時間（670.4 秒、7 試行中 2 試行は seed 43 の `njmax=128` オーバーフローでクラッシュ）より速く全グリッドを学習し終えます。
+同一の NVIDIA A100 80GB、同一の MuJoCo Warp `HumanoidWalk`（`nv=27`）SAC 5M ステップ予算、同一のウォールクロックで比較しています。VmaxRL は **1 つの `jax.jit` で全 8 シードを 621.4 秒**で完走し（8 プロセス Brax 比 **9.34x** 高速、クラッシュ 0 件）、Brax が 1 シードを 5M ステップ完走する中央値（**667.4 秒**、完走 4 シードの中央値；7 試行中 2 試行は seed 43 の `njmax=128` オーバーフローでクラッシュ；動画の `seed 42` 実測は最終評価 670.4 秒）より速く全グリッドを走り切ります。
 
 <p align="center">
   <a href="../../assets/demo-grid-light.gif#gh-light-mode-only"><img src="../../assets/demo-grid-light.gif#gh-light-mode-only" width="800" alt="単一 A100 80GB 上での VmaxRL 8 レーン MuJoCo HumanoidWalk SAC 実動作と Brax との学習曲線比較"></a><a href="../../assets/demo-grid-dark.gif#gh-dark-mode-only"><img src="../../assets/demo-grid-dark.gif#gh-dark-mode-only" width="800" alt="単一 A100 80GB 上での VmaxRL 8 レーン MuJoCo HumanoidWalk SAC 実動作と Brax との学習曲線比較"></a>
