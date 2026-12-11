@@ -22,8 +22,11 @@ engine.log
 # docs/ carries exactly the documents this release ships; the exceptions below are
 # derived from the build, not maintained by hand.
 docs/*
+!docs/i18n/
 !docs/ARCHITECTURE.md
 !docs/BENCHMARKS.md
 !docs/CONTRACT.md
 !docs/QUICKSTART.md
 !docs/STAT_PROTOCOL.md
+!docs/i18n/README_ja.md
+!docs/i18n/README_zh.md

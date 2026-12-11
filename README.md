@@ -12,6 +12,8 @@
   <a href="src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.22.0-475569?style=flat-square" alt="Engine core-v1.22.0"></a>
 </p>
 
+<p><strong>Languages:</strong> English · <a href="docs/i18n/README_zh.md">中文</a> · <a href="docs/i18n/README_ja.md">日本語</a></p>
+
 </div>
 
 RL experiments train grids of seeds and hyperparameters, not single curves. Separate processes duplicate compilation and fragment GPU memory; ad-hoc `vmap` scripts silently couple runs or stall on off-policy updates and high-DOF contacts.
