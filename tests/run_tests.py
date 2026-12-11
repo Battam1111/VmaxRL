@@ -7,9 +7,11 @@ prints "Ran 0 tests ... OK" -- a green verdict for zero evidence, which is the e
 mode every gate in this project is written against.  So this runner prints the CHECKLIST of
 tests it ACTUALLY ran, counts skips separately from passes, and FAILS on an empty checklist.
 
-    python tests/run_tests.py            # from the repo root, with src/ on PYTHONPATH
+    python tests/run_tests.py               # from the repo root, with src/ on PYTHONPATH
+    python tests/run_tests.py --shard 1/4   # deterministic 1-of-N shard (CI parallelisation)
     PYTHONPATH=src python tests/run_tests.py
 """
+import argparse
 import os
 import sys
 import unittest
@@ -34,9 +36,66 @@ class Checklist(unittest.TextTestResult):
         super().startTest(test)
 
 
-def main():
+def _iter_cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from _iter_cases(item)
+        else:
+            yield item
+
+
+def _parse_shard(spec):
+    parts = spec.split("/")
+    if len(parts) != 2:
+        raise ValueError(f"--shard expects i/N (1-based), got {spec!r}")
+    idx, total = int(parts[0]), int(parts[1])
+    if total < 1 or idx < 1 or idx > total:
+        raise ValueError(f"--shard expects 1 <= i <= N with N >= 1, got {spec!r}")
+    return idx, total
+
+
+def _select_shard(suite, shard_idx, shard_total):
+    """Partition discovered tests by test class in deterministic round-robin order.
+
+    Grouping by (module, class) keeps setUpClass/tearDownClass intact and prevents
+    running the same class fixture N times across shards, while sorting and dealing
+    round-robin spreads heavy modules evenly and guarantees that shards 1..N form an
+    exact disjoint partition of the full discovered suite.
+    """
+    cases = list(_iter_cases(suite))
+    groups = {}
+    for case in cases:
+        parts = case.id().split(".")
+        key = ".".join(parts[:-1]) if len(parts) > 1 else case.id()
+        groups.setdefault(key, []).append(case)
+    selected = unittest.TestSuite()
+    for pos, key in enumerate(sorted(groups)):
+        if pos % shard_total == (shard_idx - 1):
+            for case in sorted(groups[key], key=lambda c: c.id()):
+                selected.addTest(case)
+    return selected
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Zero-dependency checklist-enforced test runner")
+    parser.add_argument(
+        "--shard",
+        default=None,
+        help="Run 1-based shard i/N (e.g. 1/4). Shards partition discovered test classes cleanly.",
+    )
+    args = parser.parse_args(argv)
+
     here = os.path.dirname(os.path.abspath(__file__))
     suite = unittest.defaultTestLoader.discover(here, top_level_dir=here)
+    if args.shard is not None:
+        try:
+            shard_idx, shard_total = _parse_shard(args.shard)
+        except ValueError as exc:
+            print(f"VERDICT: FAIL -- {exc}", file=sys.stderr)
+            return 2
+        suite = _select_shard(suite, shard_idx, shard_total)
+        print(f"SHARD {shard_idx}/{shard_total}")
+
     runner = unittest.TextTestRunner(verbosity=2, resultclass=Checklist)
     res = runner.run(suite)
 

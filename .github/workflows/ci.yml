@@ -1,22 +1,43 @@
 # Public CI -- CPU-only, private-tree-free verification for vmaxrl on the modern JAX stack.
-# Runs on every push to main, pull request against main, and manual dispatch.
+# Runs on every code push to main, pull request against main, and manual dispatch.
 #
-# Tests run through tests/run_tests.py (which prints the full executed checklist and exits
-# non-zero on an empty suite), plus public_state_gate.py, CPU example smokes (Brax PPO,
-# Brax SAC, offline flow matching), and wheel build + clean install verification.
+# Split into parallel jobs so full verification completes cleanly well under 15 minutes:
+#   - smoke-and-build: inert import, public_state_gate, 3 CPU example smokes, wheel + CLI check
+#   - avstat: standalone statistical verification library (135 tests, pure Python/NumPy/SciPy)
+#   - unit-tests (4 shards): full checklist-enforced tests/run_tests.py partitioned across 4 runners
 name: ci
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
+      - "assets/**"
+      - "CHANGELOG.md"
+      - "CITATION.cff"
+      - "LICENSE"
+      - "NOTICE"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
+      - "assets/**"
+      - "CHANGELOG.md"
+      - "CITATION.cff"
+      - "LICENSE"
+      - "NOTICE"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  cpu-gates:
+  smoke-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -41,12 +62,6 @@ jobs:
       - name: public state gate
         run: python tools/public_state_gate.py
 
-      - name: unit and isolation test suite (checklist-enforced)
-        env:
-          JAX_PLATFORMS: cpu
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: python tests/run_tests.py
-
       - name: CPU example smokes (Brax PPO, Brax SAC, offline flow)
         env:
           JAX_PLATFORMS: cpu
@@ -63,3 +78,50 @@ jobs:
           ls -la dist/
           python -m pip install --force-reinstall --no-deps dist/*.whl
           python -m vmaxrl --help > /dev/null && echo "python -m vmaxrl OK"
+
+  avstat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: install numpy and scipy
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy
+
+      - name: avstat test suite
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python avstat/tests/run_all.py
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: install package and extras (CPU)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install '.[brax,dev]'
+
+      - name: unit and isolation test suite (shard ${{ matrix.shard }}/4)
+        env:
+          JAX_PLATFORMS: cpu
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python tests/run_tests.py --shard ${{ matrix.shard }}/4

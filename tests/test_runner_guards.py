@@ -63,7 +63,7 @@ class Tidy(unittest.TestCase):
 '''
 
 
-def run_synthetic_suite(module_source, module_name="test_synthetic.py"):
+def run_synthetic_suite(module_source, module_name="test_synthetic.py", extra_args=()):
     """Copy the REAL runner into a temp dir beside `module_source` and run it there.
 
     The runner under test is the shipped one, byte for byte -- not a re-implementation of
@@ -80,7 +80,7 @@ def run_synthetic_suite(module_source, module_name="test_synthetic.py"):
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(
             [SRC] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
-        return subprocess.run([sys.executable, "run_tests.py"], cwd=d, env=env,
+        return subprocess.run([sys.executable, "run_tests.py", *extra_args], cwd=d, env=env,
                               capture_output=True, text=True)
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -160,6 +160,58 @@ class TestExpectedFailureIsStrict(unittest.TestCase):
         self.assertIn("UNEXPECTED SUCCESSES (1)", out, out[-2000:])
         self.assertIn("xpass=1", out, out[-2000:])
         self.assertNotEqual(r.returncode, 0, out[-2000:])
+
+
+MULTI_CLASS = '''import unittest
+
+
+class A(unittest.TestCase):
+    def test_a1(self): self.assertTrue(True)
+    def test_a2(self): self.assertTrue(True)
+
+
+class B(unittest.TestCase):
+    def test_b1(self): self.assertTrue(True)
+
+
+class C(unittest.TestCase):
+    def test_c1(self): self.assertTrue(True)
+
+
+class D(unittest.TestCase):
+    def test_d1(self): self.assertTrue(True)
+'''
+
+
+class TestShardingPartition(unittest.TestCase):
+    """Sharding must form an exact disjoint union of the full suite and refuse bad/empty shards."""
+
+    def test_shards_partition_suite_without_overlap_or_omission(self):
+        seen = []
+        for idx in (1, 2, 3, 4):
+            r = run_synthetic_suite(MULTI_CLASS, extra_args=("--shard", f"{idx}/4"))
+            out = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 0, out[-2000:])
+            self.assertIn(f"SHARD {idx}/4", out)
+            for line in out.splitlines():
+                if ". test_synthetic." in line:
+                    seen.append(line.strip().split(". ", 1)[1])
+        expected = [
+            "test_synthetic.A.test_a1",
+            "test_synthetic.A.test_a2",
+            "test_synthetic.B.test_b1",
+            "test_synthetic.C.test_c1",
+            "test_synthetic.D.test_d1",
+        ]
+        self.assertEqual(sorted(seen), expected)
+        self.assertEqual(len(seen), len(set(seen)))
+
+    def test_bad_or_empty_shard_fails(self):
+        r_bad = run_synthetic_suite(MULTI_CLASS, extra_args=("--shard", "5/4"))
+        self.assertEqual(r_bad.returncode, 2)
+        r_empty = run_synthetic_suite(TIDY, extra_args=("--shard", "2/2"))
+        self.assertEqual(r_empty.returncode, 2)
+        self.assertIn("empty checklist", r_empty.stdout + r_empty.stderr)
 
 
 if __name__ == "__main__":
