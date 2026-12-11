@@ -41,7 +41,7 @@ print(report.throughput["steady_grid_fps"])                   # 单张 A100 80GB
 
 ## 实时运行演示
 
-同一张 NVIDIA A100 80GB、同一个 MuJoCo Warp `HumanoidWalk`（`nv=27`）SAC 5M 步预算、同一套墙钟计时：VmaxRL 用单个 `jax.jit` 在 **621.4 s** 内跑完**全部 8 个独立种子**（**9.34x** 快于 8 进程 Brax，全程 0 崩溃），甚至快于 Brax 跑完单个种子的 5M 步全程中位数（**667.4 s**，取自 4 颗完跑主种子；另有 2/7 局因 `njmax=128` 接触溢出在 seed 43 崩溃；动画展示的 `seed 42` 实录末次评测在 670.4 s）。
+同一张 NVIDIA A100 80GB、同一个 MuJoCo Warp `HumanoidWalk`（`nv=27`）SAC 5M 步预算、同一套墙钟计时：VmaxRL 用单个 `jax.jit` 在 **621.4 s** 内跑完**全部 8 个独立种子**（**9.34x** 快于 8 进程 Brax，全程 0 崩溃），甚至快于 Brax 跑完单个种子的 5M 步全程中位数（**667.4 s**，取自 4 颗完跑主种子；另有 2/7 局因 `njmax=128` 接触溢出在 seed 43 崩溃）。
 
 <p align="center">
   <a href="../../assets/demo-grid-light.gif#gh-light-mode-only"><img src="../../assets/demo-grid-light.gif#gh-light-mode-only" width="800" alt="单张 A100 80GB 上 VmaxRL 8 通道 MuJoCo HumanoidWalk SAC 实时运动与 Brax 学习曲线对比"></a><a href="../../assets/demo-grid-dark.gif#gh-dark-mode-only"><img src="../../assets/demo-grid-dark.gif#gh-dark-mode-only" width="800" alt="单张 A100 80GB 上 VmaxRL 8 通道 MuJoCo HumanoidWalk SAC 实时运动与 Brax 学习曲线对比"></a>

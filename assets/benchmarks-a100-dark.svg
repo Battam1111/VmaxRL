@@ -105,7 +105,7 @@
   <rect x="648" y="309" width="113.6" height="14" rx="3" fill="#58A6FF"/>
   <text class="m" x="848" y="320" font-size="10.5" font-weight="600" fill="#F0F6FC">426.0 s</text>
   <rect x="766.6" y="310" width="46.2" height="12" rx="6" fill="#15253E"/>
-  <text class="f" x="789.7" y="319" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">8/8 ok</text>
+  <text class="f" x="789.7" y="319" text-anchor="middle" font-size="9" font-weight="700" fill="#79C0FF">7/7 ok</text>
   <text class="f" x="522" y="340" font-size="10.5" font-weight="400" fill="#8B949E">Brax 1s* -> R*</text>
   <rect x="648" y="329" width="192" height="14" rx="3" fill="#1C2128"/>
   <rect x="648" y="329" width="141.9" height="14" rx="3" fill="#484F58"/>
