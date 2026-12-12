@@ -19,10 +19,10 @@ build-backend = "setuptools.build_meta"
 name = "vmaxrl"
 
 # TWO VERSIONS, DELIBERATELY.  This is the DISTRIBUTION version (PEP 440).  The ENGINE
-# version -- `vmaxrl.ENGINE_VERSION`, currently "core-v1.22.0" -- is a separate identifier
+# version -- `vmaxrl.ENGINE_VERSION`, currently "core-v1.24.0" -- is a separate identifier
 # with its own bump rules (see src/vmaxrl/version.py: a change that can move a trained
 # number is never a PATCH).  It is not PEP 440 and must not be reused here.
-version = "0.1.0"
+version = "0.2.0"
 
 description = "High-throughput JAX RL and robotics engine: isolated multi-seed grids in one jax.jit, Tensor Core CUDA SAC, MuJoCo Warp, and offline flow-matching policies."
 requires-python = ">=3.12"

@@ -111,3 +111,43 @@ stud_tr = LaneTrainer(
 stud_tr.init()
 stud_tr.run(100_000)
 ```
+
+## 5. Per-Environment Dynamic DR, Asymmetric CUDA SAC, and Rollout Probes (`vmaxrl.dr`)
+
+```python
+from vmaxrl import boot
+boot.configure(gpu_mem_fraction=0.50, preallocate=False)
+
+import jax
+from vmaxrl import algos, dr, session
+
+spec = dr.DRSpec([
+    dr.DRDim("foot_friction", 0.3, 1.5, nominal=0.7),
+    dr.DRDim("torso_mass_scale", 0.7, 1.4, nominal=1.0),
+    dr.DRDim("dummy_ctrl", 0.0, 1.0, nominal=0.5, kind="dummy"),
+])
+
+def apply_model(model, xi):
+    # G1 foot-floor contacts use explicit <pair> entries (pair 0/1);
+    # modify pair_friction rather than geom_friction alone.
+    pf = model.pair_friction.at[0:2, 0:2].set(xi[0])
+    bm = model.body_mass.at[1].set(model.body_mass[1] * xi[1])
+    return model.replace(pair_friction=pf, body_mass=bm)
+
+env = dr.make_playground_dr_env(
+    "G1JoystickFlatTerrain", spec, apply_model,
+    physics="auto", n_worlds=4 * 1024, obs_layout="asymmetric",
+)
+algo = algos.SACAdapter()
+grid = session.Grid(
+    algo, env, n_lanes=4, n_envs=1024,
+    hp={"actor_obs_dim": env.actor_obs_dim},   # actor reads proprioception; critic sees full obs + xi
+)
+st = grid.init(seeds=[0, 1, 2, 3], slots=spec.uniform_full_slots())
+st, seg = grid.run(st, updates=10)
+
+# Extract per-env xi on device for read-only diagnostics (see dr.build_branch_rollout / dr.build_anchor_collector)
+lane0_env = jax.tree.map(lambda x: x[0], st.core["env"])
+lane0_xi = dr.extract_xi(env, lane0_env)
+```
+

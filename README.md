@@ -9,7 +9,7 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?style=flat-square" alt="Python 3.12+"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/JAX-0.12.1-0F766E?style=flat-square" alt="JAX 0.12.1"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/MuJoCo_Warp-3.17.0-0F766E?style=flat-square" alt="MuJoCo Warp 3.17.0"></a>
-  <a href="src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.22.0-475569?style=flat-square" alt="Engine core-v1.22.0"></a>
+  <a href="src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.24.0-475569?style=flat-square" alt="Engine core-v1.24.0"></a>
 </p>
 
 <p><strong>Languages:</strong> English · <a href="docs/i18n/README_zh.md">中文</a> · <a href="docs/i18n/README_ja.md">日本語</a></p>
@@ -63,9 +63,9 @@ Single-seed `L=1` on-policy PPO still favors Brax and bare-loop PureJaxRL; multi
   <a href="assets/architecture-and-kernels-light.svg#gh-light-mode-only"><img src="assets/architecture-and-kernels-light.svg#gh-light-mode-only" width="900" alt="VmaxRL single-JIT multi-lane architecture, MuJoCo Warp DOF crossover at nv=27, and BF16 CUDA SAC kernel latency"></a><a href="assets/architecture-and-kernels-dark.svg#gh-dark-mode-only"><img src="assets/architecture-and-kernels-dark.svg#gh-dark-mode-only" width="900" alt="VmaxRL single-JIT multi-lane architecture, MuJoCo Warp DOF crossover at nv=27, and BF16 CUDA SAC kernel latency"></a>
 </p>
 
-- **Multi-lane grids & fast startup (`engine`, `session.Grid`, `exe_reuse`)**: Fused single-JIT sweeps with segmented runs, update-boundary forks, and ~3.5 s warm startup via manifest-checked executable reuse (`<store>/fast/digests.json`).
-- **Tensor Core CUDA SAC (`vmaxrl.sac_cuda`)**: Hand-written `sm_80+` `bfloat16` `ldmatrix` kernels via `jax.ffi` with CUDA-graph capture, 0 bytes spill, and automatic XLA fallback (`cuda_kernels="on"` for strict CUDA): **298.9 us**/update on A100 at `L=8` (**2.28x to 2.57x** faster than XLA).
-- **Native MuJoCo Warp + MJX (`vmaxrl.envs_warp`)**: Unified `physics="mjx" | "warp" | "auto"` across Brax and Playground with in-graph overflow masking and calibrated `nv >= 27` auto-routing (up to **2.16x** physics / **2.40x** PPO speedup on Unitree `G1`).
+- **Multi-lane grids & fast startup (`engine`, `session.Grid`, `exe_reuse`)**: Fused single-JIT sweeps with segmented runs, update-boundary forks, strict `reports_truncated` / dual-mask on-policy support, and ~3.5 s warm startup via manifest-checked executable reuse (`<store>/fast/digests.json`).
+- **Tensor Core CUDA SAC (`vmaxrl.sac_cuda`)**: Hand-written `sm_80+` `bfloat16` `ldmatrix` kernels via `jax.ffi` with CUDA-graph capture, 0 bytes spill, optional zero-copy asymmetric actor-critic (`actor_obs_dim`), and automatic XLA fallback (`cuda_kernels="on"` for strict CUDA): **298.9 us**/update on A100 at `L=8` (**2.28x to 2.57x** faster than XLA).
+- **Native MuJoCo Warp + per-env dynamic DR (`vmaxrl.envs_warp`, `vmaxrl.dr`)**: Unified `physics="mjx" | "warp" | "auto"` across Brax and Playground with slotted `WarpEnvWrapper`, in-graph overflow masking, calibrated `nv >= 27` GPU auto-routing (up to **2.16x** physics / **2.40x** PPO speedup on Unitree `G1`), per-world `mjx.Model` dynamic DR (4,096 G1 worlds at **142.8k steps/s**, **1.012x** vs static model, 1 XLA compile), and read-only branch rollout probes.
 - **Offline flow-matching RL (`vmaxrl.offline`)**: Pure JAX/Flax/Optax OGBench loader, BC flow matching (`euler_sample`), decoupled IQL critic, and 1-step distillation (FQL route) verified on 1M-transition `cube-double` with `0.0` neighbor isolation.
 
 **Scope & non-goals:** Built for single-GPU multi-lane continuous control, high-DOF robotics, and offline flow-matching RL; intentionally omits heterogeneous cross-env batching, multi-host training, and LLM post-training. Design details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
@@ -84,7 +84,7 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
 
 | Directory | Contents |
 |---|---|
-| `src/vmaxrl/` | Engine, `sac`/`ppo`/`td3`/`dqn`/`ppo_cat`, `envs_warp`, `sac_cuda`, `offline` |
+| `src/vmaxrl/` | Engine, `sac`/`ppo`/`td3`/`dqn`/`ppo_cat`, `envs_warp`, `dr`, `sac_cuda`, `offline` |
 | `examples/` · `tests/` | Online & offline examples; unit, isolation, and fast-key suite |
 | `avstat/` · `tools/` | Standalone anytime-valid sequential statistics (135 tests); public-state & cache gates |
 | `docs/` | [QUICKSTART.md](docs/QUICKSTART.md) · [BENCHMARKS.md](docs/BENCHMARKS.md) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
@@ -96,13 +96,13 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
   title   = {VmaxRL: Single-JIT Multi-Lane Reinforcement Learning Engine},
   author  = {Chen, Yanjun},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   url     = {https://github.com/Battam1111/VmaxRL},
-  note    = {Engine version core-v1.22.0}
+  note    = {Engine version core-v1.24.0}
 }
 ```
 
-Record `vmaxrl.ENGINE_VERSION` (`core-v1.22.0`) for numeric reproducibility. Licensed under **Apache-2.0** ([LICENSE](LICENSE), [NOTICE](NOTICE)).
+Record `vmaxrl.ENGINE_VERSION` (`core-v1.24.0`) for numeric reproducibility. Licensed under **Apache-2.0** ([LICENSE](LICENSE), [NOTICE](NOTICE)).
 
 <details>
 <summary>Provenance &amp; external reference disclosure (historical private dev tree)</summary>

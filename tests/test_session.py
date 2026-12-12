@@ -1131,5 +1131,132 @@ class TestBookkeeping(unittest.TestCase):
         self.assertGreater(engine_counts["nan_events"], 0)
 
 
+class TestReportsTruncatedAndResetDone(unittest.TestCase):
+    """v0.2: Grid honours truncation_semantics='reports_truncated' (reads info['terminated']
+    into the buffer and info['truncated'] into resets) and optionally passes reset_done to
+    algo.pool_insert when algo.accepts_reset_done is True."""
+
+    def test_reports_truncated_and_dual_mask(self):
+        from vmaxrl.api import AlgoAdapter, EnvAdapter, Spec
+        from vmaxrl.slots import SlotSpec
+
+        class TruncEnv(EnvAdapter):
+            backing = "device"
+            truncation_semantics = "reports_truncated"
+
+            def specs(self):
+                return Spec((2,)), Spec((1,), low=-1.0, high=1.0), 10, (-1.0, 1.0)
+
+            def describe(self):
+                return "trunc_test"
+
+            def slot_schema(self):
+                return {"early_trunc": SlotSpec("early_trunc", "int32", (), 3)}
+
+            def reset_s(self, rng, slots):
+                return jnp.int32(0), jnp.zeros((2,), jnp.float32)
+
+            def step_s(self, state, action, slots):
+                nxt = state + jnp.int32(1)
+                # Terminate on step 2 if action[0] > 0.5; otherwise early-truncate at slot step
+                term = (nxt == 2) & (action[0] > 0.5)
+                trunc = (nxt >= slots["early_trunc"]) & (~term)
+                # Deliberately fold done = term | trunc to prove Grid reads info["terminated"]
+                # verbatim rather than `done`.
+                done = term | trunc
+                obs = jnp.array([nxt.astype(jnp.float32), action[0]], jnp.float32)
+                return nxt, obs, jnp.float32(1.0), done, {"terminated": term, "truncated": trunc}
+
+        from typing import NamedTuple
+
+        class _RecSt(NamedTuple):
+            rng: jnp.ndarray
+
+        class RecordAlgo(AlgoAdapter):
+            name = "rec_trunc"
+            accepts_reset_done = True
+
+            def hp_schema(self):
+                return {}
+
+            def build(self, obs_spec, act_spec, hp):
+                self._hp = dict(hp)
+                self._ad = int(act_spec.shape[-1])
+
+            def init(self, rng, obs_spec, act_spec, hp):
+                return _RecSt(rng=rng)
+
+            def make_pool(self, obs_spec, act_spec, hp, n_lanes):
+                T = 6
+                return dict(term=jnp.zeros((n_lanes, T, 2), jnp.float32),
+                            r_done=jnp.zeros((n_lanes, T, 2), jnp.float32),
+                            pos=jnp.zeros((n_lanes,), jnp.int32))
+
+            def pool_insert(self, pool, obs, action, reward, next_obs, done, reset_done=None):
+                p = pool["pos"]
+                return dict(
+                    term=pool["term"].at[p].set(done),
+                    r_done=pool["r_done"].at[p].set(reset_done),
+                    pos=(p + 1) % 6,
+                )
+
+            def min_pool_size(self):
+                return 6
+
+            def pool_size_after(self, total_env_steps):
+                return int(total_env_steps)
+
+            def learning_starts(self, hp):
+                return 0
+
+            def update_every_iters(self):
+                return 6
+
+            def act(self, state, obs_batch, rng, mode, hp_traced):
+                # env 0 triggers termination (act=1.0), env 1 triggers truncation (act=0.0)
+                return jnp.array([[1.0], [0.0]], jnp.float32)
+
+            def update(self, state, pool, hp_traced):
+                return state, {"n": jnp.sum(pool["r_done"])}
+
+        g = Grid(RecordAlgo(), TruncEnv(), n_lanes=2, n_envs=2)
+        gs = g.init([0, 1], slots=[{"early_trunc": 3}, {"early_trunc": 4}])
+        gs, snap = g.run_segment(gs, 6)
+        term = np.asarray(gs.core["pool"]["term"])      # (L=2, T=6, E=2)
+        rdone = np.asarray(gs.core["pool"]["r_done"])   # (L=2, T=6, E=2)
+        # Env 0 terminates every 2 steps (t=1, 3, 5): both term and reset_done are 1
+        np.testing.assert_array_equal(term[0, :, 0], [0, 1, 0, 1, 0, 1])
+        np.testing.assert_array_equal(rdone[0, :, 0], [0, 1, 0, 1, 0, 1])
+        # Env 1 never terminates (term all 0), but resets on truncation (lane 0: t=2,5; lane 1: t=3)
+        np.testing.assert_array_equal(term[0, :, 1], [0, 0, 0, 0, 0, 0])
+        np.testing.assert_array_equal(rdone[0, :, 1], [0, 0, 1, 0, 0, 1])
+        np.testing.assert_array_equal(term[1, :, 1], [0, 0, 0, 0, 0, 0])
+        np.testing.assert_array_equal(rdone[1, :, 1], [0, 0, 0, 1, 0, 0])
+
+    def test_reports_truncated_missing_keys_refused(self):
+        from vmaxrl.api import EnvAdapter, Spec
+
+        class BadTruncEnv(EnvAdapter):
+            backing = "device"
+            truncation_semantics = "reports_truncated"
+            def specs(self):
+                return Spec((4,)), Spec((2,), low=-1.0, high=1.0), 10, (-1.0, 1.0)
+            def describe(self):
+                return "bad_trunc"
+            def reset(self, rng):
+                return jnp.int32(0), jnp.zeros((4,), jnp.float32)
+            def step(self, state, action):
+                return state + 1, jnp.zeros((4,), jnp.float32), jnp.float32(0.0), jnp.bool_(False), {}
+
+        from vmaxrl.algos_ppo import PPOAdapter
+        g = Grid(PPOAdapter(), BadTruncEnv(), n_lanes=1, n_envs=2,
+                 hp=dict(rollout_len=4, n_minibatches=2, n_epochs=1, hidden=(8, 8)))
+        gs = g.init([0])
+        with self.assertRaises(KeyError) as cm:
+            g.run_segment(gs, 4)
+        self.assertIn("terminated", str(cm.exception))
+        self.assertIn("truncated", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

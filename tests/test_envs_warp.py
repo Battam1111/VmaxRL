@@ -418,6 +418,50 @@ class TestWrapperOnRealWarp(unittest.TestCase):
         with self.assertRaises(ValueError):
             W.WarpEnvWrapper(Tiny(64), W.resolve_pool("t", naconmax=64), check_overflow="x")
 
+    def test_slots_passthrough_reset_s_and_step_s(self):
+        import jax
+        import jax.numpy as jnp
+        import numpy as np
+        from vmaxrl.slots import SlotSpec
+
+        class SlottedTiny(Tiny):
+            truncation_semantics = "reports_truncated"
+
+            def slot_schema(self):
+                return {"rew_scale": SlotSpec("rew_scale", "float32", (), 1.0)}
+
+            def prepare_slots(self, slots):
+                return dict(slots, rew_twice=2.0 * slots["rew_scale"])
+
+            def reset_s(self, rng, slots):
+                d, obs = super().reset(rng)
+                return (d, jnp.asarray(slots["rew_scale"], jnp.float32)), obs
+
+            def step_s(self, state, action, slots):
+                d, sc = state
+                d2, obs, rew, done, _ = super().step(d, action)
+                info = {"terminated": jnp.bool_(False), "truncated": jnp.bool_(False)}
+                return (d2, sc), obs, rew * slots["rew_twice"], done, info
+
+        base = SlottedTiny(4096)
+        env = self._wrap(base)
+        self.assertEqual(env.truncation_semantics, "reports_truncated")
+        self.assertEqual(sorted(env.slot_schema()), ["rew_scale"])
+        sl = env.prepare_slots({"rew_scale": jnp.float32(3.0)})
+        self.assertAlmostEqual(float(sl["rew_twice"]), 6.0)
+        keys = jax.random.split(jax.random.PRNGKey(11), self.N)
+        acts = jax.random.uniform(jax.random.PRNGKey(12), (self.N, 1), minval=-1.0, maxval=1.0)
+        st, obs = jax.jit(jax.vmap(env.reset_s, in_axes=(0, None)))(keys, sl)
+        st2, obs2, rew, done, info = jax.jit(jax.vmap(env.step_s, in_axes=(0, 0, None)))(st, acts, sl)
+        self.assertTrue(np.isfinite(np.asarray(obs2)).all())
+        self.assertIn("terminated", info)
+        self.assertIn("truncated", info)
+        # Control: scaling slot by 0 gives exact 0 reward with no recompile of different values
+        sl0 = env.prepare_slots({"rew_scale": jnp.float32(0.0)})
+        _, _, rew0, _, _ = jax.jit(jax.vmap(env.step_s, in_axes=(0, 0, None)))(st, acts, sl0)
+        np.testing.assert_array_equal(np.asarray(rew0), np.zeros((self.N,), np.float32))
+        self.assertGreater(float(np.max(np.abs(np.asarray(rew)))), 0.0)
+
 
 # ======================================================================================
 @unittest.skipUnless(_have("brax"), NEEDS_BRAX)

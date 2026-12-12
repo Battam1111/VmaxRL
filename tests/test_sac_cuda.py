@@ -1315,6 +1315,105 @@ class TestTracing(unittest.TestCase):
             self.assertEqual(len(ahead), 1)
             self.assertRegex(ahead[0], r"lsmax = %s : f32" % re.escape("%.6e" % lsm))
 
+    def test_asymmetric_actor_obs_dim_jax_and_cuda_tracing(self):
+        """v0.2 asymmetric actor-critic: actor reads obs[..., :actor_obs_dim] (zero privilege
+        leakage), critic reads all obs_dim; CUDA update traces and lowers cleanly with ld=obs_dim
+        and K/M=actor_obs_dim for realistic G1 sizes (103/220 and 499/620)."""
+        import jax
+        import jax.numpy as jnp
+        from vmaxrl import algos, algos_sac
+        from vmaxrl.api import Spec, MODE_EVAL_DET, MODE_EVAL_MEAN, MODE_EXPLORE
+        from vmaxrl.sac_cuda import update as U
+
+        # 1. Zero privilege leakage on CPU JAX path (perturbing privileged tail leaves actor bit-identical)
+        O, O_a, A = 31, 13, 6
+        core = algos_sac.make_algo("sac", O, A, compute_dtype="bfloat16", cuda_kernels="off",
+                                   actor_obs_dim=O_a)
+        st = core["init_state"](0)
+        self.assertEqual(st.actor_params["params"]["Dense_0"]["kernel"].shape, (O_a, 256))
+        self.assertEqual(st.critic_params["params"]["Dense_0"]["kernel"].shape, (O + A, 256))
+        obs1 = jax.random.normal(jax.random.PRNGKey(1), (8, O))
+        obs2 = obs1.at[:, O_a:].set(obs1[:, O_a:] * 100.0 + 7.5)
+        np.testing.assert_array_equal(np.asarray(core["det_action"](st.actor_params, obs1)),
+                                      np.asarray(core["det_action"](st.actor_params, obs2)))
+        np.testing.assert_array_equal(
+            np.asarray(core["mean_action"](st.actor_params, obs1, jax.random.PRNGKey(2))),
+            np.asarray(core["mean_action"](st.actor_params, obs2, jax.random.PRNGKey(2))))
+        np.testing.assert_array_equal(
+            np.asarray(core["sample_action"](st.actor_params, obs1, jax.random.PRNGKey(3))),
+            np.asarray(core["sample_action"](st.actor_params, obs2, jax.random.PRNGKey(3))))
+        # Live control: perturbing actor prefix must change action
+        obs3 = obs1.at[:, :O_a].set(obs1[:, :O_a] + 1.0)
+        self.assertGreater(float(jnp.max(jnp.abs(
+            core["det_action"](st.actor_params, obs1) - core["det_action"](st.actor_params, obs3)))), 0.0)
+        # SACAdapter self_check passes with actor_obs_dim
+        ad = algos.SACAdapter()
+        ad.build(Spec((O,)), Spec((A,), low=-1.0, high=1.0),
+                 dict(cuda_kernels="off", actor_obs_dim=O_a))
+        ad.self_check({})
+        ad_st = ad.init(jax.random.PRNGKey(0), Spec((O,)), Spec((A,), low=-1.0, high=1.0), {})
+        np.testing.assert_array_equal(
+            np.asarray(ad.act(ad_st, obs1, jax.random.PRNGKey(4), MODE_EVAL_DET, {})),
+            np.asarray(ad.act(ad_st, obs2, jax.random.PRNGKey(4), MODE_EVAL_DET, {})))
+        # Invalid actor_obs_dim rejected
+        for bad in (0, -1, O + 1, True, 1.5):
+            with self.assertRaises(ValueError):
+                algos_sac.make_algo("sac", O, A, cuda_kernels="off", actor_obs_dim=bad)
+
+        # 2. CUDA update tracing & cross-platform CUDA lowering for both compact (103/220) and
+        # K=4 history (499/620) G1 asymmetric shapes
+        f = lambda *s: jax.ShapeDtypeStruct(s, jnp.float32)
+        for O_full, O_act, A_dim in ((220, 103, 29), (620, 499, 29)):
+            c2 = algos_sac.make_algo("sac", O_full, A_dim, compute_dtype="bfloat16",
+                                     cuda_kernels="off", actor_obs_dim=O_act)
+            st0 = jax.eval_shape(c2["init_state"], 0)
+            buf = algos_sac.ReplayBuffer(
+                obs=f(1000, O_full), action=f(1000, A_dim), reward=f(1000),
+                next_obs=f(1000, O_full), done=f(1000),
+                position=jax.ShapeDtypeStruct((), jnp.int32),
+                size=jax.ShapeDtypeStruct((), jnp.int32))
+            st_lanes = _lanes(st0._replace(buffer=buf), 8)
+            with partitionable(False), no_setup():
+                upd = U.make_update(O_full, A_dim, compute_dtype="bfloat16",
+                                    actor_obs_dim=O_act, do_setup=False)
+                got = jax.eval_shape(jax.vmap(upd), st_lanes)
+                want = jax.eval_shape(jax.vmap(c2["update"]), st_lanes)
+                self.assertEqual(jax.tree.structure(got), jax.tree.structure(want))
+                for a, b in zip(jax.tree.leaves(got), jax.tree.leaves(want)):
+                    self.assertEqual((a.shape, a.dtype), (b.shape, b.dtype))
+                scan = lambda s: jax.lax.scan(lambda c, _: upd(c), s, None, length=2)
+                tr = jax.jit(jax.vmap(scan)).trace(st_lanes)
+                try:
+                    txt = tr.lower(lowering_platforms=("cuda",)).as_text()
+                except TypeError:
+                    txt = None
+                if txt is not None:
+                    gg = [ln for ln in txt.splitlines() if "stablehlo.custom_call @vmaxrl_sac_gg_" in ln]
+                    self.assertEqual(len(gg), 14)
+
+    def test_bf16_block_emulation_with_strided_actor_slice(self):
+        """BfLoader / BfOp with lda > K (nn, aL0) and lda > M (tn, awg) matches dense slice matmul."""
+        from vmaxrl.sac_cuda import gg_ops as K
+        rng = np.random.default_rng(2026)
+        O_full, O_act, B, H = 220, 103, 256, 256
+        obs_full = rng.standard_normal((B, O_full)).astype(np.float32)
+        W0 = rng.standard_normal((O_act, H)).astype(np.float32)
+        dz0 = rng.standard_normal((B, H)).astype(np.float32)
+
+        # aL0: nn [B, O_act] @ [O_act, H], reading prefix of obs_full (ld = O_full)
+        blk_nn = Bf16Block(K.CFGS[K.SITE_CFG_BF16["aL0"]], A_T=False, B_T=False)
+        got_nn, _ = blk_nn.gemm(lambda m, k: obs_full[m, k], lambda k, n: W0[k, n],
+                                B, H, O_act, WA=1, WB=4)
+        want_nn = bf16(obs_full[:, :O_act]).astype(np.float64) @ bf16(W0).astype(np.float64)
+        self.assertLess(np.abs(got_nn - want_nn).max(), 1e-9)
+
+        # awg: tn [O_act, B] @ [B, H], A stored [B, O_full] (ld = O_full); Bf16Block passes (m, k)
+        blk_tn = Bf16Block(K.CFGS[K.SITE_CFG_BF16["awg"]], A_T=True, B_T=False)
+        got_tn, _ = blk_tn.gemm(lambda m, k: obs_full[k, m], lambda k, n: dz0[k, n],
+                                O_act, H, B, WA=1, WB=4, cs=True)
+        want_tn = bf16(obs_full[:, :O_act]).T.astype(np.float64) @ bf16(dz0).astype(np.float64)
+        self.assertLess(np.abs(got_tn - want_tn).max(), 1e-9)
+
 
 # ======================================================================================
 class TestPackaging(unittest.TestCase):

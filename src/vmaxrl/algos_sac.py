@@ -275,9 +275,22 @@ def _check_freeze_alpha(v):
     return bool(v)
 
 
+def _check_actor_obs_dim(v, obs_dim):
+    """actor_obs_dim: None (symmetric: actor reads all obs_dim) or an int in [1, obs_dim]
+    (asymmetric actor-critic: actor reads obs[..., :actor_obs_dim], critic reads all obs_dim)."""
+    if v is None:
+        return None
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
+        raise ValueError("actor_obs_dim must be an integer or None, got %r" % (v,))
+    n = int(v)
+    if not (1 <= n <= int(obs_dim)):
+        raise ValueError("actor_obs_dim must be in [1, %d], got %d" % (int(obs_dim), n))
+    return n
+
+
 def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None,
               compute_dtype=DEFAULT_COMPUTE_DTYPE, init_alpha=1.0, log_std_max=2.0,
-              freeze_alpha=False, cuda_kernels="auto"):
+              freeze_alpha=False, cuda_kernels="auto", actor_obs_dim=None):
     """Build the SAC core.  Returns a dict:
       actor, critic, init_state(seed) -> TrainState, sample_action(params, obs, rng) -> a,
       sample_action_noise(params, obs, noise) -> a, det_action(params, obs) -> a,
@@ -316,6 +329,8 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
     lp = compute_dtype_of(compute_dtype)
     init_alpha, log_std_max = _check_init_alpha(init_alpha), _check_log_std_max(log_std_max)
     freeze_alpha = _check_freeze_alpha(freeze_alpha)
+    a_obs_dim = _check_actor_obs_dim(actor_obs_dim, obs_dim)
+    asym = a_obs_dim is not None and a_obs_dim < int(obs_dim)
     from . import sac_cuda
     cuda_mode, cuda_origin = sac_cuda.resolve_mode(cuda_kernels)
     kf_init = jnp.zeros(())   # TrainState.kf_param; a constant 0.0 for SAC
@@ -333,8 +348,11 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
     # log(1.0) is exactly 0.0, the reference's jnp.zeros(()) (float32, shape ())
     aux_init = jnp.asarray(np.log(np.float64(init_alpha)), dtype=jnp.float32)
 
+    def _actor_obs(obs):
+        return obs[..., :a_obs_dim] if asym else obs
+
     def sample_action(actor_params, obs, rng):
-        mu, log_std = actor.apply(actor_params, obs)
+        mu, log_std = actor.apply(actor_params, _actor_obs(obs))
         std = jnp.exp(log_std)
         noise = jax.random.normal(rng, mu.shape)
         action = jnp.tanh(mu + std * noise)
@@ -346,7 +364,7 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
         # sample_action except the iid white eps is replaced by `noise`. Used ONLY on
         # the rollout path; critic/actor updates and every eval keep fresh iid white
         # noise (unchanged).
-        mu, log_std = actor.apply(actor_params, obs)
+        mu, log_std = actor.apply(actor_params, _actor_obs(obs))
         std = jnp.exp(log_std)
         return jnp.tanh(mu + std * noise)
 
@@ -366,7 +384,7 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
         nobs_b = take(state.buffer.next_obs, idx)
         done_b = take(state.buffer.done, idx)
 
-        mu_next, ls_next = actor.apply(state.actor_params, nobs_b)
+        mu_next, ls_next = actor.apply(state.actor_params, _actor_obs(nobs_b))
         std_next = jnp.exp(ls_next)
         noise = jax.random.normal(key_target, mu_next.shape)
         u_next = mu_next + std_next * noise
@@ -387,7 +405,7 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
         new_c_params = optax.apply_updates(state.critic_params, c_updates)
 
         def actor_loss_fn(a_params):
-            mu, ls = actor.apply(a_params, obs_b)
+            mu, ls = actor.apply(a_params, _actor_obs(obs_b))
             std = jnp.exp(ls)
             noise2 = jax.random.normal(key_actor, mu.shape)
             u = mu + std * noise2
@@ -473,7 +491,8 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
     cuda_update, cuda_active, cuda_reason = sac_cuda.select_update(
         cuda_mode, obs_dim, act_dim, BATCH_SIZE, hidden=256,
         compute_dtype="float32" if lp is None else "bfloat16", target_entropy=target_entropy,
-        log_std_max=log_std_max, freeze_alpha=freeze_alpha, origin=cuda_origin)
+        log_std_max=log_std_max, freeze_alpha=freeze_alpha,
+        actor_obs_dim=a_obs_dim if asym else None, origin=cuda_origin)
 
     def header():
         if freeze_alpha:
@@ -481,13 +500,15 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
                      % (init_alpha, target_entropy)]
         else:
             lines = ["SAC: tanh Gaussian + auto-alpha, target_entropy=%.1f" % target_entropy]
+        if asym:
+            lines.append("SAC actor_obs_dim=%d (critic obs_dim=%d)" % (a_obs_dim, int(obs_dim)))
         if cuda_active:
             lines.append("SAC update: CUDA kernels (%s)"
                          % ("bfloat16 tensor cores" if lp is not None else "float32 mode"))
         return lines
 
     def det_action(actor_params, obs):
-        mu, _ = actor.apply(actor_params, obs)
+        mu, _ = actor.apply(actor_params, _actor_obs(obs))
         return jnp.tanh(mu)
 
     def mean_action(actor_params, obs, rng):
@@ -497,7 +518,7 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
         # 32 nodes (not 16): verified vs 8M-sample MC, |err| <= 6e-3 for std <= 4 and
         # <= 4e-2 at the clip ceiling std=e^2 (16 nodes degrades to 5e-2 at std=4).
         # rng unused (kept for the uniform mean_action signature).
-        mu, log_std = actor.apply(actor_params, obs)
+        mu, log_std = actor.apply(actor_params, _actor_obs(obs))
         std = jnp.exp(log_std)
         z = mu[..., None] + std[..., None] * (_GH_SQRT2 * _GH_X)
         return jnp.sum(_GH_W * jnp.tanh(z), axis=-1)
@@ -507,8 +528,9 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
         rng = jax.random.PRNGKey(seed)
         rng, key_a, key_c = jax.random.split(rng, 3)
         dummy_obs = jnp.zeros(obs_dim)
+        dummy_actor_obs = jnp.zeros(a_obs_dim) if asym else dummy_obs
         dummy_act = jnp.zeros(act_dim)
-        actor_params = actor.init(key_a, dummy_obs)
+        actor_params = actor.init(key_a, dummy_actor_obs)
         critic_params = critic.init(key_c, dummy_obs, dummy_act)
         return TrainState(
             actor_params=actor_params,
@@ -531,6 +553,7 @@ def make_algo(algo, obs_dim, act_dim, target_ent_offset=1.0, target_entropy=None
         'name': algo,
         'actor': actor,
         'critic': critic,
+        'actor_obs_dim': a_obs_dim if asym else int(obs_dim),
         'init_state': init_state,
         'sample_action': jax.jit(sample_action),
         'sample_action_noise': jax.jit(sample_action_noise),  # externally supplied noise

@@ -504,20 +504,35 @@ class WarpEnvWrapper(object):
       check_overflow=False     no check; the bits stay readable in the state.
 
     base: an object with reset(rng) -> (state, obs), step(state, action) -> (state, obs, reward,
-    done, info), specs(), describe().  pool: the WarpPool the Data was made with.
-    sleep: True when the model runs the island pass (envs_warp.sleep_enabled)."""
+    done, info), specs(), describe(), and optionally slot_schema() / prepare_slots(slots) /
+    reset_s(rng, slots) / step_s(state, action, slots) / truncation_semantics.  pool: the WarpPool
+    the Data was made with.  sleep: True when the model runs the island pass (envs_warp.sleep_enabled)."""
 
     def __init__(self, base, pool, check_overflow=True, sleep=False):
         import jax
+        import jax.numpy as jnp
         if check_overflow not in (True, False, "strict"):
             raise ValueError("check_overflow must be True, False or 'strict', got %r"
                              % (check_overflow,))
         from mujoco.mjx.warp import types as mjxw_types
         self.base, self.pool = base, pool
         self.check_overflow, self.sleep = check_overflow, bool(sleep)
+        self.truncation_semantics = getattr(base, "truncation_semantics", "termination_only")
+        self.backing = getattr(base, "backing", "device")
+        schema = dict(getattr(base, "slot_schema", lambda: {})() or {})
+        self._has_slots = bool(schema)
+        if self._has_slots:
+            ref_slots = {k: jnp.asarray(s.check(s.reference)) for k, s in schema.items()}
+            prep = getattr(base, "prepare_slots", None)
+            if prep is not None:
+                ref_slots = dict(ref_slots, **{k: v for k, v in prep(ref_slots).items()
+                                               if k not in ref_slots})
+            probe_reset = lambda k: base.reset_s(k, ref_slots)[0]
+        else:
+            probe_reset = lambda k: base.reset(k)[0]
         keys = jax.random.split(jax.random.PRNGKey(0), 2)
-        one = jax.eval_shape(lambda: base.reset(jax.random.PRNGKey(0))[0])
-        two = jax.eval_shape(lambda: jax.vmap(lambda k: base.reset(k)[0])(keys))
+        one = jax.eval_shape(lambda: probe_reset(jax.random.PRNGKey(0)))
+        two = jax.eval_shape(lambda: jax.vmap(probe_reset)(keys))
         p1, td1 = jax.tree_util.tree_flatten_with_path(one)
         l2, td2 = jax.tree_util.tree_flatten(two)
         if td1 != td2:
@@ -549,7 +564,7 @@ class WarpEnvWrapper(object):
                       if _field(self.names[i]) in ("map_dof2idof", "map_idof2dof")]
         self._shared_value = {}
         if self.shared:
-            leaves = jax.tree_util.tree_leaves(jax.jit(lambda k: base.reset(k)[0])(keys[0]))
+            leaves = jax.tree_util.tree_leaves(jax.jit(probe_reset)(keys[0]))
             for i in self.shared:
                 a = p1[i][1]
                 if _rebuilt_every_step(self.names[i]):
@@ -594,18 +609,24 @@ class WarpEnvWrapper(object):
     def describe(self):
         return self.base.describe()
 
-    def reset(self, rng):
+    def slot_schema(self):
+        fn = getattr(self.base, "slot_schema", None)
+        return fn() if fn is not None else {}
+
+    def prepare_slots(self, slots):
+        fn = getattr(self.base, "prepare_slots", None)
+        return fn(slots) if fn is not None else slots
+
+    def _finish_reset(self, st, obs):
         import jax.numpy as jnp
-        st, obs = self.base.reset(rng)
         kept = self.strip(st)
         if not self.sleep and self._maps:
             kept = tuple(jnp.zeros_like(x) if j in self._maps else x for j, x in enumerate(kept))
         return kept, obs
 
-    def step(self, state, action):
+    def _finish_step(self, nxt, obs, rew, done, info):
         import jax
         import jax.numpy as jnp
-        nxt, obs, rew, done, info = self.base.step(self.reinject(state), action)
         kept = self.strip(nxt)
         if self.check_overflow is False:
             return kept, obs, rew, done, info
@@ -617,6 +638,28 @@ class WarpEnvWrapper(object):
             rew = jnp.where(cb != 0, jnp.nan, rew)
         obs = jnp.where(bad, jnp.nan, obs)
         return kept, obs, rew, done, info
+
+    def reset(self, rng):
+        st, obs = self.base.reset(rng)
+        return self._finish_reset(st, obs)
+
+    def step(self, state, action):
+        nxt, obs, rew, done, info = self.base.step(self.reinject(state), action)
+        return self._finish_step(nxt, obs, rew, done, info)
+
+    def reset_s(self, rng, slots):
+        if self._has_slots:
+            st, obs = self.base.reset_s(rng, slots)
+        else:
+            st, obs = self.base.reset(rng)
+        return self._finish_reset(st, obs)
+
+    def step_s(self, state, action, slots):
+        if self._has_slots:
+            nxt, obs, rew, done, info = self.base.step_s(self.reinject(state), action, slots)
+        else:
+            nxt, obs, rew, done, info = self.base.step(self.reinject(state), action)
+        return self._finish_step(nxt, obs, rew, done, info)
 
     # ---- host checks
     def _host_raise(self, bits):

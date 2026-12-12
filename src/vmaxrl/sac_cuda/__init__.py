@@ -117,15 +117,17 @@ def is_available():
     return bool(probe()["available"])
 
 
-def can_accelerate(obs_dim, act_dim, batch_size, hidden=256, compute_dtype="bfloat16"):
+def can_accelerate(obs_dim, act_dim, batch_size, hidden=256, compute_dtype="bfloat16", actor_obs_dim=None):
     """(ok, reason) for one SAC configuration: hidden width 256, batch 256, float32 arrays (jax_enable_x64
-    off), a known compute mode, and probe() available."""
+    off), a known compute mode, valid actor_obs_dim (when given), and probe() available."""
     if int(hidden) != 256:
         return False, "hidden width %d (the kernels are built for 256)" % hidden
     if int(batch_size) != 256:
         return False, "batch size %d (the kernels are built for 256)" % batch_size
     if int(obs_dim) < 1 or int(act_dim) < 1:
         return False, "empty observation or action"
+    if actor_obs_dim is not None and not (1 <= int(actor_obs_dim) <= int(obs_dim)):
+        return False, "actor_obs_dim %r out of [1, %d]" % (actor_obs_dim, int(obs_dim))
     if compute_dtype not in (None, "float32", "bfloat16"):
         return False, "compute_dtype %r" % (compute_dtype,)
     try:
@@ -141,27 +143,30 @@ def can_accelerate(obs_dim, act_dim, batch_size, hidden=256, compute_dtype="bflo
 
 
 def make_cuda_update(obs_dim, act_dim, compute_dtype="bfloat16", target_entropy=None, log_std_max=2.0,
-                     freeze_alpha=False):
+                     freeze_alpha=False, actor_obs_dim=None):
     """The CUDA SAC update (update.make_update); builds or loads every library it needs first."""
     from . import update
     return update.make_update(obs_dim, act_dim, compute_dtype=compute_dtype, target_entropy=target_entropy,
-                              log_std_max=log_std_max, freeze_alpha=freeze_alpha)
+                              log_std_max=log_std_max, freeze_alpha=freeze_alpha,
+                              actor_obs_dim=actor_obs_dim)
 
 
 def select_update(mode, obs_dim, act_dim, batch_size, hidden=256, compute_dtype="bfloat16", target_entropy=None,
-                  log_std_max=2.0, freeze_alpha=False, origin=""):
+                  log_std_max=2.0, freeze_alpha=False, actor_obs_dim=None, origin=""):
     """mode "auto" | "on" | "off" -> (update or None, active, reason).  "off": None.  "auto": the CUDA update
     when can_accelerate and the libraries build / load, else None with the reason.  "on": as auto, but a
     RuntimeError naming the reason instead of None."""
     if mode == "off":
         res = (None, False, "switched off (%s)" % (origin or "off"))
     else:
-        ok, why = can_accelerate(obs_dim, act_dim, batch_size, hidden, compute_dtype)
+        ok, why = can_accelerate(obs_dim, act_dim, batch_size, hidden, compute_dtype,
+                                 actor_obs_dim=actor_obs_dim)
         upd = None
         if ok:
             try:
-                upd = make_cuda_update(obs_dim, act_dim, compute_dtype=compute_dtype, target_entropy=target_entropy,
-                                       log_std_max=log_std_max, freeze_alpha=freeze_alpha)
+                upd = make_cuda_update(obs_dim, act_dim, compute_dtype=compute_dtype,
+                                       target_entropy=target_entropy, log_std_max=log_std_max,
+                                       freeze_alpha=freeze_alpha, actor_obs_dim=actor_obs_dim)
                 from . import samp_ops
                 sok, swhy = samp_ops.supported()
                 why = "CUDA kernels, %s, %s; %s" % (

@@ -1,7 +1,28 @@
 # Changelog
 
 All notable changes to the public `vmaxrl` distribution are documented here.
-The package distribution version (`pyproject.toml`, PEP 440) tracks releases independently from `vmaxrl.ENGINE_VERSION` (currently `core-v1.22.0`), which tracks the numeric execution path.
+The package distribution version (`pyproject.toml`, PEP 440) tracks releases independently from `vmaxrl.ENGINE_VERSION` (currently `core-v1.24.0`), which tracks the numeric execution path.
+
+## [0.2.0] - 2026-12-12
+
+Research-integration release (`ENGINE_VERSION = "core-v1.24.0"`). All existing `v0.1.0` default programs and isolation guarantees are preserved bit-for-bit.
+
+### Added
+- **Per-environment dynamic physics DR and read-only rollout probes (`vmaxrl.dr`)**:
+  - `DRDim` and `DRSpec` declare fixed-width `d`-dimensional parameter vectors (physical, dummy, or custom dims) with zero-recompile `SlotSpec` distributions (`beta` with nominal-centered `dr_scale`, or `uniform_box`) and fixed RNG consumption for common random numbers.
+  - `DRState(inner, xi, extra=())`, `DynamicDREnv`, and `make_playground_dr_env` carry per-env physics parameters and optional custom per-env state (e.g., observation history buffers that auto-clear on episode reset) as batched leaves cleanly composable inside `WarpEnvWrapper`. Verified on NVIDIA A100 80GB with `G1JoystickFlatTerrain` (`nv=35`) at 4,096 worlds: **142,800 env-steps/s** with 7-dim per-world `mjx.Model` replacement (**1.012x** vs static model, 1 XLA compile, 0 overflow).
+  - `extract_xi`, `build_branch_rollout` (traced `int32 dim_idx` with `< 0` self-control sentinel sharing 1 XLA compile across all dimensions), and `build_anchor_collector` (arbitrary DR slots, `keep_states=False` for fast unbiased evaluation) enforce `chunk_size <= WarpPool.n_worlds` at build time and never touch training RNG.
+- **Asymmetric actor-critic SAC with zero-copy CUDA kernels (`actor_obs_dim`)**:
+  - `algos_sac.make_algo`, `SACAdapter`, and `vmaxrl.sac_cuda` accept optional static hp `actor_obs_dim` (`1 <= actor_obs_dim <= obs_dim`). When `< obs_dim`, the actor reads only `obs[..., :actor_obs_dim]` (strict zero privilege leakage) while the double critic reads the full `obs_dim`.
+  - `vmaxrl.sac_cuda` reuses the existing leading-dimension stride (`ld = obs_dim`) on `aL0` and `awg` so asymmetric actor-critic runs natively on the `bfloat16` Tensor Core and `float32` CUDA kernels with zero buffer copy and zero `.cu` changes. Verified on NVIDIA A100 80GB at `L=8` across three asymmetric shapes (`15/27`, `103/220`, `499/620`): **2.49x to 2.70x** (`bfloat16`: `326.4` / `409.8` / `598.7 us` per update) and **2.60x to 3.13x** (`float32`) faster than XLA, with `0.0` privilege leakage and `0.0` neighbour isolation across all 6 configurations.
+- **Slotted `WarpEnvWrapper` passthrough (`vmaxrl.envs_warp`)**:
+  - `WarpEnvWrapper` now forwards `slot_schema()`, `prepare_slots()`, `reset_s()`, `step_s()`, `truncation_semantics`, and `backing`, probing the stripped leaf tree against reference slots at construction.
+- **`session.Grid` truncation semantics & dual-mask on-policy hook (`vmaxrl.session`)**:
+  - `Grid` honours `env.truncation_semantics == "reports_truncated"`, writing `info["terminated"]` verbatim into the buffer while resetting episodes on `info["truncated"] | at_limit`.
+  - On-policy algorithms declaring `accepts_reset_done = True` receive `reset_done` in `pool_insert(..., reset_done=...)` for strict dual-mask GAE without packing flags into observations.
+
+### Fixed
+- `session.Grid` no longer calls `jax.vmap(lane_derived)` when `prepare_slots` is absent, fixing grids whose environment declares an empty `slot_schema()`.
 
 ## [0.1.0] - 2026-12-11
 

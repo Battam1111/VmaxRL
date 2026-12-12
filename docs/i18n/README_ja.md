@@ -9,7 +9,7 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?style=flat-square" alt="Python 3.12+"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/JAX-0.12.1-0F766E?style=flat-square" alt="JAX 0.12.1"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/MuJoCo_Warp-3.17.0-0F766E?style=flat-square" alt="MuJoCo Warp 3.17.0"></a>
-  <a href="../../src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.22.0-475569?style=flat-square" alt="Engine core-v1.22.0"></a>
+  <a href="../../src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.24.0-475569?style=flat-square" alt="Engine core-v1.24.0"></a>
 </p>
 
 <p><strong>言語：</strong><a href="../../README.md">English</a> · <a href="README_zh.md">中文</a> · 日本語</p>
@@ -63,9 +63,9 @@ print(report.throughput["steady_grid_fps"])                   # 単一 A100 80GB
   <a href="../../assets/architecture-and-kernels-light.svg#gh-light-mode-only"><img src="../../assets/architecture-and-kernels-light.svg#gh-light-mode-only" width="900" alt="VmaxRL 単一 jax.jit マルチレーン構成、MuJoCo Warp の DOF 分岐点、BF16 CUDA SAC カーネル遅延"></a><a href="../../assets/architecture-and-kernels-dark.svg#gh-dark-mode-only"><img src="../../assets/architecture-and-kernels-dark.svg#gh-dark-mode-only" width="900" alt="VmaxRL 単一 jax.jit マルチレーン構成、MuJoCo Warp の DOF 分岐点、BF16 CUDA SAC カーネル遅延"></a>
 </p>
 
-- **単一 JIT マルチレーンと高速起動（`engine`、`session.Grid`、`exe_reuse`）**：セグメント実行、更新境界での分岐 `fork`、およびマニフェスト検証つき実行ファイル再利用（ウォーム起動約 3.5 秒）を備えます。
-- **手書き Tensor Core CUDA SAC（`vmaxrl.sac_cuda`）**：`sm_80+` 向けに 2 バイト `bfloat16` 共有メモリとハードウェア `ldmatrix` 命令を用いた融合カーネルを `jax.ffi` 経由で提供します（CUDA Graph キャプチャ対応、レジスタスピル 0 バイト、未対応環境では自動で XLA にフォールバック、`cuda_kernels="on"` で厳密モード指定可）。A100 の `L=8` で 1 更新 **298.9 us**（XLA `bfloat16` 比 **2.28x〜2.57x** 高速）。
-- **ネイティブ MuJoCo Warp + MJX バックエンド（`vmaxrl.envs_warp`）**：Brax と MuJoCo Playground で共通の `physics="mjx" | "warp" | "auto"` を提供します。グラフ内の接触オーバーフロー保護（`strict` モード対応）と実測較正済みの `nv >= 27` GPU 自動切替を備え、Unitree `G1` で物理ステップ最大 **2.16x**、PPO 全体で **2.40x** の高速化を達成します。
+- **単一 JIT マルチレーンと高速起動（`engine`、`session.Grid`、`exe_reuse`）**：セグメント実行、更新境界での分岐 `fork`、厳密な `reports_truncated` とデュアルマスク on-policy フック、およびマニフェスト検証つき実行ファイル再利用（ウォーム起動約 3.5 秒）を備えます。
+- **手書き Tensor Core CUDA SAC（`vmaxrl.sac_cuda`）**：`sm_80+` 向けに 2 バイト `bfloat16` 共有メモリとハードウェア `ldmatrix` 命令を用いた融合カーネルを `jax.ffi` 経由で提供します（CUDA Graph キャプチャ対応、レジスタスピル 0 バイト、ゼロコピーの非対称 actor-critic `actor_obs_dim` 対応、未対応環境では自動で XLA にフォールバック、`cuda_kernels="on"` で厳密モード指定可）。A100 の `L=8` で 1 更新 **298.9 us**（XLA `bfloat16` 比 **2.28x〜2.57x** 高速）。
+- **ネイティブ MuJoCo Warp + 環境ごとの動的物理 DR（`vmaxrl.envs_warp`、`vmaxrl.dr`）**：Brax と MuJoCo Playground で共通の `physics="mjx" | "warp" | "auto"` を提供します。スロット透過の `WarpEnvWrapper`、グラフ内の接触オーバーフロー保護、実測較正済みの `nv >= 27` GPU 自動切替（Unitree `G1` で物理ステップ最大 **2.16x**、PPO 全体で **2.40x**）、ワールド単位 `mjx.Model` の動的ドメインランダム化（A100 で 4,096 ワールドの G1 が **142.8k steps/s**、静的モデル比 **1.012x**、XLA コンパイル 1 回）、読み取り専用ロールアウト分岐プローブを備えます。
 - **オフライン flow-matching 強化学習（`vmaxrl.offline`）**：純粋な JAX / Flax / Optax 実装で、OGBench `.npz` ローダー、BC flow matching（`euler_sample`、Q-gradient guidance 対応）、分離型 IQL critic、1 ステップ蒸留（FQL 経路）を統合しています。実データ 100 万遷移の OGBench `cube-double` で動作と `0.0` レーン分離を検証済みです。
 
 **対象範囲と非対象**：単一 GPU 上のマルチレーン連続制御、高自由度ロボティクス物理、オフライン flow-matching RL に特化しています。異種環境の混載バッチ、マルチホスト分散学習、LLM のポストトレーニングは意図的に対象外としています。設計詳細は **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**（英語）を参照してください。
@@ -84,7 +84,7 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
 
 | ディレクトリ | 内容 |
 |---|---|
-| `src/vmaxrl/` | コアエンジン、`sac`/`ppo`/`td3`/`dqn`/`ppo_cat`、`envs_warp`、`sac_cuda`、`offline` |
+| `src/vmaxrl/` | コアエンジン、`sac`/`ppo`/`td3`/`dqn`/`ppo_cat`、`envs_warp`、`dr`、`sac_cuda`、`offline` |
 | `examples/` · `tests/` | オンライン・オフラインの実行例；ユニット・分離・高速起動テストスイート |
 | `avstat/` · `tools/` | 独立した anytime-valid 逐次統計ライブラリ（135 テスト）；公開状態・キャッシュゲート |
 | `docs/` | [QUICKSTART.md](../QUICKSTART.md) · [BENCHMARKS.md](../BENCHMARKS.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) |
@@ -96,10 +96,10 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
   title   = {VmaxRL: Single-JIT Multi-Lane Reinforcement Learning Engine},
   author  = {Chen, Yanjun},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   url     = {https://github.com/Battam1111/VmaxRL},
-  note    = {Engine version core-v1.22.0}
+  note    = {Engine version core-v1.24.0}
 }
 ```
 
-数値の再現性記録には、配布バージョン（`0.1.0`）とは独立して数値計算経路を追跡する `vmaxrl.ENGINE_VERSION`（`core-v1.22.0`）を併記してください。ライセンスは **Apache-2.0** です（[LICENSE](../../LICENSE)、[NOTICE](../../NOTICE)）。
+数値の再現性記録には、配布バージョン（`0.2.0`）とは独立して数値計算経路を追跡する `vmaxrl.ENGINE_VERSION`（`core-v1.24.0`）を併記してください。ライセンスは **Apache-2.0** です（[LICENSE](../../LICENSE)、[NOTICE](../../NOTICE)）。

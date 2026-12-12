@@ -52,7 +52,7 @@ def setup(compute_dtype, arch=None):
 
 
 def make_update(obs_dim, act_dim, compute_dtype="bfloat16", target_entropy=None, log_std_max=2.0,
-                freeze_alpha=False, do_setup=True):
+                freeze_alpha=False, actor_obs_dim=None, do_setup=True):
     from .. import algos_sac as M
     if compute_dtype not in (None, "float32", "bfloat16"):
         raise ValueError("compute_dtype must be 'float32' or 'bfloat16', got %r" % (compute_dtype,))
@@ -64,6 +64,9 @@ def make_update(obs_dim, act_dim, compute_dtype="bfloat16", target_entropy=None,
     if B != 256:
         raise ValueError("the SAC CUDA update needs batch size 256, got %d" % B)
     O, A = int(obs_dim), int(act_dim)
+    O_a = O if actor_obs_dim is None else int(actor_obs_dim)
+    if not (1 <= O_a <= O):
+        raise ValueError("actor_obs_dim must be in [1, %d], got %r" % (O, actor_obs_dim))
     OA = O + A
     te = -float(A) if target_entropy is None else float(target_entropy)
     lsmax = float(log_std_max)
@@ -150,10 +153,11 @@ def make_update(obs_dim, act_dim, compute_dtype="bfloat16", target_entropy=None,
             noise2 = jax.random.normal(key_actor, (B, A))
             gs1, b2c = state.grad_step + 1, None
 
-        # actor forward over [next_obs; obs] (2 groups writing the stacked rows), head
+        # actor forward over [next_obs[:, :O_a]; obs[:, :O_a]] (2 groups writing the stacked rows), head
+        # Leading dimension stays O so asymmetric actor-critic reads the actor prefix in place (zero copy).
         aP = state.actor_params["params"]
         (ah0,) = K.gg("nn", "relu", [
-            dict(a=(x, 0, O), b=(aP["Dense_0"]["kernel"], 0, H), M=B, N=H, K=O,
+            dict(a=(x, 0, O), b=(aP["Dense_0"]["kernel"], 0, H), M=B, N=H, K=O_a,
                  bias=(aP["Dense_0"]["bias"], 0), c=(0, r * B * H, H))
             for r, x in enumerate((nobs_b, obs_b))], [(2 * B, H)], site="aL0", prec=prec)
         (ah1,) = K.gg("nn", "relu", [
@@ -244,8 +248,8 @@ def make_update(obs_dim, act_dim, compute_dtype="bfloat16", target_entropy=None,
             dict(a=(ah1, B * H, H), b=(dhead, 0, 2 * A), M=H, N=A, K=B, c=(0, 0, A), cs=(1, 0)),
             dict(a=(ah1, B * H, H), b=(dhead, A, 2 * A), M=H, N=A, K=B, c=(2, 0, A), cs=(3, 0)),
             dict(a=(ah0, B * H, H), b=(dz1a, 0, H), M=H, N=H, K=B, c=(4, 0, H), cs=(5, 0)),
-            dict(a=(obs_b, 0, O), b=(dz0a, 0, H), M=O, N=H, K=B, c=(6, 0, H), cs=(7, 0))],
-            [(H, A), (A,), (H, A), (A,), (H, H), (H,), (O, H), (H,)], site="awg", prec=prec)
+            dict(a=(obs_b, 0, O), b=(dz0a, 0, H), M=O_a, N=H, K=B, c=(6, 0, H), cs=(7, 0))],
+            [(H, A), (A,), (H, A), (A,), (H, H), (H,), (O_a, H), (H,)], site="awg", prec=prec)
         a_grads = {"params": {
             "Dense_0": {"bias": db0a, "kernel": dW0a},
             "Dense_1": {"bias": db1a, "kernel": dW1a},

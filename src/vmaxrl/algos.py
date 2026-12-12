@@ -210,8 +210,11 @@ class _BenchAlgoAdapter(AlgoAdapter):
         s = self.spec
         rng, key_a, key_c = jax.random.split(rng, 3)
         dummy_obs = jnp.zeros(obs_spec.shape[-1])
+        a_dim = s.get("actor_obs_dim")
+        dummy_actor_obs = (jnp.zeros(a_dim) if a_dim is not None and int(a_dim) < obs_spec.shape[-1]
+                           else dummy_obs)
         dummy_act = jnp.zeros(act_spec.shape[-1])
-        actor_params = s["actor"].init(key_a, dummy_obs)
+        actor_params = s["actor"].init(key_a, dummy_actor_obs)
         critic_params = s["critic"].init(key_c, dummy_obs, dummy_act)
         st = self._tmpl._replace(
             actor_params=actor_params, critic_params=critic_params,
@@ -312,7 +315,7 @@ class SACAdapter(_BenchAlgoAdapter):
     # algos_sac.make_algo; cuda_kernels ("auto" when unset): the optional CUDA update of
     # vmaxrl.sac_cuda, see algos_sac.make_algo
     _make_algo_keys = ("target_ent_offset", "target_entropy", "compute_dtype", "init_alpha",
-                       "log_std_max", "freeze_alpha", "cuda_kernels")
+                       "log_std_max", "freeze_alpha", "cuda_kernels", "actor_obs_dim")
     _traced_hp = ()
 
     def _math(self):

@@ -9,7 +9,7 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?style=flat-square" alt="Python 3.12+"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/JAX-0.12.1-0F766E?style=flat-square" alt="JAX 0.12.1"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/MuJoCo_Warp-3.17.0-0F766E?style=flat-square" alt="MuJoCo Warp 3.17.0"></a>
-  <a href="../../src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.22.0-475569?style=flat-square" alt="Engine core-v1.22.0"></a>
+  <a href="../../src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.24.0-475569?style=flat-square" alt="Engine core-v1.24.0"></a>
 </p>
 
 <p><strong>语言：</strong><a href="../../README.md">English</a> · 中文 · <a href="README_ja.md">日本語</a></p>
@@ -63,9 +63,9 @@ print(report.throughput["steady_grid_fps"])                   # 单张 A100 80GB
   <a href="../../assets/architecture-and-kernels-light.svg#gh-light-mode-only"><img src="../../assets/architecture-and-kernels-light.svg#gh-light-mode-only" width="900" alt="VmaxRL 单次 jax.jit 多通道架构、MuJoCo Warp 自由度临界点与 BF16 CUDA SAC 核延迟对比"></a><a href="../../assets/architecture-and-kernels-dark.svg#gh-dark-mode-only"><img src="../../assets/architecture-and-kernels-dark.svg#gh-dark-mode-only" width="900" alt="VmaxRL 单次 jax.jit 多通道架构、MuJoCo Warp 自由度临界点与 BF16 CUDA SAC 核延迟对比"></a>
 </p>
 
-- **单次 JIT 多通道网格与快速启动（`engine`、`session.Grid`、`exe_reuse`）**：支持分段执行、更新边界多源 `fork`，以及带模块清单校验的可执行文件复用（热启动约 3.5 秒）。
-- **手写 Tensor Core CUDA SAC（`vmaxrl.sac_cuda`）**：面向 `sm_80+` 的紧凑 2 字节 `bfloat16` 共享内存与硬件 `ldmatrix` 融合核，经 `jax.ffi` 接入并支持 CUDA Graph 捕获（0 字节 register spill，无 GPU 或编译器时自动回退 XLA，传 `cuda_kernels="on"` 强制严格模式）：A100 `L=8` 整步更新 **298.9 us**（较 XLA `bfloat16` 快 **2.28x 到 2.57x**）。
-- **原生 MuJoCo Warp + MJX 物理后端（`vmaxrl.envs_warp`）**：在 Brax 与 MuJoCo Playground 上统一提供 `physics="mjx" | "warp" | "auto"`，内置零回调图内接触溢出屏蔽（支持 `strict` 调试模式）与经校准的 `nv >= 27` GPU 自动路由（Unitree `G1` 物理步提速最高 **2.16x**、PPO 端到端提速 **2.40x**）。
+- **单次 JIT 多通道网格与快速启动（`engine`、`session.Grid`、`exe_reuse`）**：支持分段执行、更新边界多源 `fork`、严格 `reports_truncated` / 双 mask on-policy 接口，以及带模块清单校验的可执行文件复用（热启动约 3.5 秒）。
+- **手写 Tensor Core CUDA SAC（`vmaxrl.sac_cuda`）**：面向 `sm_80+` 的紧凑 2 字节 `bfloat16` 共享内存与硬件 `ldmatrix` 融合核，经 `jax.ffi` 接入并支持 CUDA Graph 捕获（0 字节 register spill，支持零拷贝 `actor_obs_dim` 非对称 Actor-Critic，无 GPU 或编译器时自动回退 XLA，传 `cuda_kernels="on"` 强制严格模式）：A100 `L=8` 整步更新 **298.9 us**（较 XLA `bfloat16` 快 **2.28x 到 2.57x**）。
+- **原生 MuJoCo Warp + 逐环境动态物理 DR（`vmaxrl.envs_warp`、`vmaxrl.dr`）**：在 Brax 与 MuJoCo Playground 上统一提供 `physics="mjx" | "warp" | "auto"`，支持带槽位透传的 `WarpEnvWrapper`、图内接触溢出屏蔽、经校准的 `nv >= 27` GPU 自动路由（Unitree `G1` 物理步提速最高 **2.16x**、PPO 端到端提速 **2.40x**）、逐世界 `mjx.Model` 动态物理域随机化（4,096 个 G1 世界在 A100 上达 **142.8k steps/s**，相对静态模型 **1.012x**，仅 1 次 XLA 编译）与只读分支推演探针。
 - **离线 flow-matching 强化学习（`vmaxrl.offline`）**：纯 JAX / Flax / Optax 实现，含 OGBench `.npz` 序列加载器、BC flow matching（`euler_sample`，可选 Q-gradient guidance）、解耦 IQL critic 与一步策略蒸馏（FQL 路线），已在真实 100 万样本 OGBench `cube-double` 上验过且换邻居隔离严格为 `0.0`。
 
 **适用范围与非目标**：聚焦单卡多通道连续控制、高自由度机器人仿真与离线 flow-matching RL；刻意不做跨环境异构合批、多机分布式训练与 LLM post-training。完整设计文档见 **[docs/ARCHITECTURE.md](../ARCHITECTURE.md)**（英文）。
@@ -84,7 +84,7 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
 
 | 目录 | 内容 |
 |---|---|
-| `src/vmaxrl/` | 核心引擎、`sac`/`ppo`/`td3`/`dqn`/`ppo_cat`、`envs_warp`、`sac_cuda`、`offline` |
+| `src/vmaxrl/` | 核心引擎、`sac`/`ppo`/`td3`/`dqn`/`ppo_cat`、`envs_warp`、`dr`、`sac_cuda`、`offline` |
 | `examples/` · `tests/` | 在线与离线可运行示例；单元测试、通道隔离与快速启动校验套件 |
 | `avstat/` · `tools/` | 独立 anytime-valid 序贯统计库（135 项测试）；公开状态与缓存门禁 |
 | `docs/` | [QUICKSTART.md](../QUICKSTART.md) · [BENCHMARKS.md](../BENCHMARKS.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) |
@@ -96,10 +96,10 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
   title   = {VmaxRL: Single-JIT Multi-Lane Reinforcement Learning Engine},
   author  = {Chen, Yanjun},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   url     = {https://github.com/Battam1111/VmaxRL},
-  note    = {Engine version core-v1.22.0}
+  note    = {Engine version core-v1.24.0}
 }
 ```
 
-复现实验报告请同时记录 `vmaxrl.ENGINE_VERSION`（`core-v1.22.0`），它与包版本号（`0.1.0`）独立追踪数值路径。本项目采用 **Apache-2.0** 许可（详见 [LICENSE](../../LICENSE) 与 [NOTICE](../../NOTICE)）。
+复现实验报告请同时记录 `vmaxrl.ENGINE_VERSION`（`core-v1.24.0`），它与包版本号（`0.2.0`）独立追踪数值路径。本项目采用 **Apache-2.0** 许可（详见 [LICENSE](../../LICENSE) 与 [NOTICE](../../NOTICE)）。

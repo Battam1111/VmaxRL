@@ -165,12 +165,14 @@ READ_ONLY = ("slots", "hp")
 # Bookkeeping, at module level so it can be checked against engine.post_step.
 # ======================================================================================
 def bookkeep(rew, done, success, timeout, steps_in_ep, ep_ret, acc, ep_len, task=None,
-             nan_obs=None):
+             nan_obs=None, truncated=None):
     """One step of episode accounting for a batch of environments (leading axis E).
 
     The same rules as engine.post_step (I3/I5): a NaN reward or observation counts as a
     termination and is zeroed; steps_in_ep counts up and the runner's own cap `ep_len` resets
-    an episode without terminating it; an episode ends on termination or the cap.
+    an episode without terminating it; an episode ends on termination or the cap (or
+    `truncated`, when the adapter declares truncation_semantics='reports_truncated' and passes
+    info['terminated'] as `done` plus info['truncated'] as `truncated`).
     -> (reset_done, term_done (float32, the buffer flag), rew_c, steps_in_ep, ep_ret, acc).
 
     acc (int32 unless noted), all cumulative:
@@ -193,7 +195,11 @@ def bookkeep(rew, done, success, timeout, steps_in_ep, ep_ret, acc, ep_len, task
     term = d | nan_mask
     steps_in_ep = steps_in_ep + 1
     at_limit = steps_in_ep >= ep_len
-    reset_done = term | at_limit
+    if truncated is not None:
+        tr = (truncated > 0.5) if truncated.dtype != jnp.bool_ else truncated
+        reset_done = term | tr | at_limit
+    else:
+        reset_done = term | at_limit
     ep_ret = ep_ret + rew_c
     i32 = lambda x: jnp.sum(x.astype(jnp.int32))
     succ = jnp.logical_and(success, reset_done)
@@ -316,6 +322,13 @@ class Grid:
                             for k in self.traced_hp}
 
         self.slot_schema = dict(getattr(env, "slot_schema", lambda: {})() or {})
+        self.truncation_semantics = getattr(env, "truncation_semantics", "termination_only")
+        if self.truncation_semantics not in ("termination_only", "reports_truncated",
+                                             "done_includes_truncation"):
+            raise ValueError(
+                "%s declares truncation_semantics=%r, which is not one of "
+                "{'termination_only','reports_truncated','done_includes_truncation'}"
+                % (env.describe(), self.truncation_semantics))
         # slots that follow a learner hyperparameter (SlotSpec.follows; maze_pool's
         # shaping_gamma follows gamma): filled in per lane by _bind_learner
         self._follow = {k: s for k, s in self.slot_schema.items()
@@ -488,6 +501,8 @@ class Grid:
         fold = {k: jnp.asarray(v) for k, v in self.fold_slots.items()}
         float_obs = jnp.issubdtype(jnp.dtype(self.obs_spec.dtype), jnp.floating)
         P = self.n_tasks
+        reports_trunc = (self.truncation_semantics == "reports_truncated")
+        want_reset_done = bool(getattr(algo, "accepts_reset_done", False))
 
         def lane_slots(sl):
             return {k: (fold[k] if k in fold else v) for k, v in sl.items()}
@@ -520,13 +535,32 @@ class Grid:
             fst, fobs = jax.vmap(self._reset_s, in_axes=(0, None))(keys, sl)
             zeros_b = jnp.zeros((E,), jnp.bool_)
             nan_obs = jnp.any(jnp.isnan(nobs), axis=-1) if float_obs else None
-            reset_done, term_f, rew_c, sie, ep_ret, acc = bookkeep(
-                rew, done, info.get("success", zeros_b), info.get("timeout", zeros_b),
-                sie, ep_ret, acc, ep_len, info.get("task_index") if P else None, nan_obs)
+            if reports_trunc:
+                missing = [k for k in ("terminated", "truncated") if k not in info]
+                if missing:
+                    raise KeyError(
+                        "%s declares truncation_semantics='reports_truncated' but step_s() "
+                        "returned info without %s (got %r). A5.1: the runner reads "
+                        "info['terminated'] verbatim and uses info['truncated'] for resets."
+                        % (self.env.describe(), " and ".join(repr(m) for m in missing),
+                           sorted(info)))
+                reset_done, term_f, rew_c, sie, ep_ret, acc = bookkeep(
+                    rew, info["terminated"], info.get("success", zeros_b),
+                    info.get("timeout", zeros_b), sie, ep_ret, acc, ep_len,
+                    info.get("task_index") if P else None, nan_obs,
+                    truncated=info["truncated"])
+            else:
+                reset_done, term_f, rew_c, sie, ep_ret, acc = bookkeep(
+                    rew, done, info.get("success", zeros_b), info.get("timeout", zeros_b),
+                    sie, ep_ret, acc, ep_len, info.get("task_index") if P else None, nan_obs)
             nobs_c = jnp.nan_to_num(nobs, nan=0.0) if float_obs else nobs
             env_new = _where_tree(reset_done, fst, nst)
             obs_new = jnp.where(reset_done[:, None], fobs, nobs_c)
-            pool = algo.pool_insert(pool, obs, action, rew_c, nobs_c, term_f)
+            if want_reset_done:
+                pool = algo.pool_insert(pool, obs, action, rew_c, nobs_c, term_f,
+                                        reset_done=reset_done.astype(jnp.float32))
+            else:
+                pool = algo.pool_insert(pool, obs, action, rew_c, nobs_c, term_f)
             return algo_st._replace(rng=rng), pool, env_new, obs_new, sie, ep_ret, acc
 
         v_iter = jax.vmap(lane_iter, in_axes=(None, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
@@ -569,7 +603,7 @@ class Grid:
             return (c, hist, nh) if K else c
 
         def seg(core, n_iters):
-            dsl = jax.vmap(lane_derived)(core["slots"])      # once per segment, per lane
+            dsl = jax.vmap(lane_derived)(core["slots"]) if prep is not None else {}      # once per segment, per lane
             loop = lambda i, carry: body(i, carry, dsl)
             if not K:
                 return jax.lax.fori_loop(0, n_iters, loop, core)
@@ -583,7 +617,7 @@ class Grid:
             """The segment with donation (work order DC1): `rw` is the state without READ_ONLY,
             donated, and every leaf of it is rewritten; `ro` holds READ_ONLY, is not donated and
             is not returned (the caller puts the same arrays back into the new state)."""
-            dsl = jax.vmap(lane_derived)(ro["slots"])
+            dsl = jax.vmap(lane_derived)(ro["slots"]) if prep is not None else {}
             loop = lambda i, carry: body(i, carry, dsl, ro)
             if not K:
                 return jax.lax.fori_loop(0, n_iters, loop, rw)
