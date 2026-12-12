@@ -28,10 +28,9 @@
                           own mjx pipeline, and the lowered step/reset programs equal to those of
                           the bare brax environment the adapter wrapped before this option.
   TestPlayground          [NEEDS playground, GRID_BENCH_DIR] mujoco_playground 0.2.0 natives:
-                          the default (physics=None) keeps the task's config, impl "warp", as
-                          before, and the engine's autoreset fails on it (the trap physics=
-                          "mjx" | "warp" removes); physics="mjx" runs MJX; the registry's config
-                          is put back; physics="warp" runs HumanoidWalk and a humanoid
+                          the default (physics=None) safely selects "mjx" so the engine's
+                          autoreset works out of the box without altering the registry's own
+                          impl="warp" config; physics="warp" runs HumanoidWalk and a humanoid
                           ViaMakeEnv id through the autoreset loop without overflow; bench-only
                           ids refuse Warp.
 """
@@ -175,6 +174,49 @@ class TestPool(unittest.TestCase):
     def test_refused_when_empty(self):
         with self.assertRaises(ValueError):
             W.resolve_pool("ant", naconmax=0)
+
+    def test_warp_size_ladder(self):
+        self.assertEqual(W.warp_size_ladder(1), 16)
+        self.assertEqual(W.warp_size_ladder(16), 16)
+        self.assertEqual(W.warp_size_ladder(100), 128)
+        self.assertEqual(W.warp_size_ladder(132), 192)
+        self.assertEqual(W.warp_size_ladder(160), 192)
+        self.assertEqual(W.warp_size_ladder(200), 256)
+        self.assertEqual(W.warp_size_ladder(250), 256)
+        self.assertEqual(W.warp_size_ladder(256), 256)
+        with self.assertRaises(ValueError):
+            W.warp_size_ladder(0)
+
+    def test_upstream_njmax_floor_never_undercuts(self):
+        orig = W.upstream_playground_njmax
+        try:
+            # Simulates an unlisted playground task with upstream njmax=250: raised above POOL_DEFAULT (128) -> 256.
+            W.upstream_playground_njmax = lambda eid: 250 if eid == "FakeHardTask" else None
+            p = W.resolve_pool("FakeHardTask", n_worlds=64)
+            self.assertEqual(p.njmax, 256)
+            self.assertIn("upstream njmax=250 -> 256", p.source)
+            # Explicit caller njmax still wins (e.g. overflow-detection tests passing njmax=2).
+            p2 = W.resolve_pool("FakeHardTask", n_worlds=64, njmax=12)
+            self.assertEqual(p2.njmax, 12)
+            # When upstream is smaller than POOL, POOL stays as the higher floor.
+            W.upstream_playground_njmax = lambda eid: 90 if eid == "G1JoystickFlatTerrain" else None
+            p3 = W.resolve_pool("G1JoystickFlatTerrain", n_worlds=64)
+            self.assertEqual(p3.njmax, 256)
+        finally:
+            W.upstream_playground_njmax = orig
+
+    @unittest.skipUnless(_have("mujoco_playground"), NEEDS_PG)
+    def test_all_playground_tasks_never_undercut_upstream_njmax(self):
+        from mujoco_playground import registry
+        for eid in sorted(registry.ALL_ENVS):
+            cfg = registry.get_default_config(eid)
+            up_nj = getattr(cfg, "njmax", None)
+            if up_nj is None or int(up_nj) <= 0:
+                continue
+            p = W.resolve_pool(eid, n_worlds=4)
+            self.assertGreaterEqual(
+                p.njmax, int(up_nj),
+                "resolve_pool(%r) gave njmax=%d < upstream %d" % (eid, p.njmax, int(up_nj)))
 
 
 class TestOverflowWords(unittest.TestCase):
@@ -594,22 +636,22 @@ class TestPlayground(unittest.TestCase):
     def _impl(self, e):
         return str(e._find_holder("_mjx_model")._mjx_model.impl)
 
-    def test_default_keeps_the_config_and_mjx_is_explicit(self):
+    def test_default_is_safe_mjx_and_preserves_registry_config(self):
         import numpy as np
         from mujoco_playground import registry
         from vmaxrl import envs
         self.assertEqual(registry.get_default_config("HumanoidWalk").impl, "warp")
-        # default: the task's own config, as before this option (0.2.0: Warp, unwrapped) ...
+        # default (physics=None): safely selects "mjx" for native playground tasks so the
+        # engine's autoreset works out of the box, without mutating playground's own registry
         d = envs.PlaygroundEnv("HumanoidWalk")
-        self.assertIsNone(d.physics)
-        self.assertIn("WARP", self._impl(d))
+        self.assertEqual(d.physics, "mjx")
+        self.assertIn("JAX", self._impl(d))
         self.assertIsNone(d._warp)
         self.assertNotIn("physics=", d.describe())
-        # ... which the engine's autoreset cannot merge (the trap the notice names)
-        with self.assertRaises(Exception) as cm:
-            autoreset_loop(d, self.N, 1, reset_every=1)
-        self.assertIn("broadcast", str(cm.exception).lower())
-        # physics="mjx": the config's impl set to "jax"; the engine's loop runs
+        self.assertEqual(registry.get_default_config("HumanoidWalk").impl, "warp")
+        _, obs_d = autoreset_loop(d, self.N, 2, reset_every=1)
+        self.assertTrue(np.isfinite(np.asarray(obs_d[-1])).all())
+        # explicit physics="mjx" gives the same backend and describe()
         e = envs.PlaygroundEnv("HumanoidWalk", physics="mjx")
         self.assertEqual(e.physics, "mjx")
         self.assertIn("JAX", self._impl(e))
@@ -681,7 +723,7 @@ class TestPlaygroundPublicInstall(unittest.TestCase):
             "from vmaxrl import registry, envs\n"
             "reg = registry.load_builtins(overwrite=True)\n"
             "assert 'playground' in reg['envs'], reg\n"
-            "e = registry.get_env('playground', env_id='CartpoleBalance', physics='mjx')\n"
+            "e = registry.get_env('playground', env_id='CartpoleBalance')\n"
             "st, obs = jax.jit(e.reset)(jax.random.PRNGKey(0))\n"
             "st, obs, rew, done, _ = jax.jit(e.step)(st, jax.numpy.zeros(e.specs()[1].shape))\n"
             "bench_err = None\n"

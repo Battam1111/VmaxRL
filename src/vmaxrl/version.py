@@ -6,7 +6,7 @@ Bump rules:
   PATCH  a scheduling / IO / reporting change that cannot move a trained number
 A change that CAN move a trained number is never a PATCH, whatever its size.
 """
-ENGINE_VERSION = "core-v1.24.0"
+ENGINE_VERSION = "core-v1.25.0"
 
 # Provenance of the numeric path this engine reproduces.  The tier-1 gate compares against
 # fast2/train_fc2.py; these are the md5s that gate was last run against.

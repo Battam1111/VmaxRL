@@ -142,6 +142,7 @@ algo = algos.SACAdapter()
 grid = session.Grid(
     algo, env, n_lanes=4, n_envs=1024,
     hp={"actor_obs_dim": env.actor_obs_dim},   # actor reads proprioception; critic sees full obs + xi
+    donate=True,                               # recommended for wide obs (L=8, O>500) to avoid 2x ReplayBuffer VRAM
 )
 st = grid.init(seeds=[0, 1, 2, 3], slots=spec.uniform_full_slots())
 st, seg = grid.run(st, updates=10)

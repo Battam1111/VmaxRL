@@ -99,31 +99,35 @@ NV = {
 AUTO_WARP_MIN_NV = 27
 
 # Contact pool per world and constraint rows per world, (nacon_per_world, njmax).
-# Scale-tested on a GPU: ant (16, 64) and the bench's h1 class (32, 128) ran 16,384 worlds x
-# 1,000 random-action steps with no overflow bit outside OVERFLOW_IGNORE.  Every other row is
-# derived by one rule from a CPU rollout (32 worlds, 200 steps of uniform random actions, no
-# reset, so fallen bodies lie on the floor; 2026-12-08, the largest count per world in
-# brackets as (contacts, constraint rows)): twice the largest count, rounded up to mujoco_warp's
-# size ladder (16, 24, 32, 48, 64, 96, 128, 192, 256, ...), and at least the scale-tested row of
-# its class, (16, 64) for the others and (32, 128) for humanoid robots.  A caller overrides
-# either number; an undersized pool is caught (WarpEnvWrapper).
+# Sizing contract (updated 2026-12-12 after auditing all 54 mujoco_playground 0.2.0 default
+# configs and A100 5M-step humanoid training):
+#   1. Upstream floor: for any mujoco_playground registry task, resolve_pool() reads the
+#      task's own default_config().njmax and rounds it up to mujoco_warp's size ladder
+#      (warp_size_ladder: 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, ...).  Default
+#      njmax NEVER undercuts upstream's own setting, even for tasks absent from POOL.
+#   2. Training / GPU overrides: entries below raise above the upstream floor where GPU
+#      scale tests or real multi-million-step training measured higher constraint counts
+#      (ant (16, 64) and h1 (32, 128) scale-tested at 16,384 worlds; HumanoidWalk and
+#      G1JoystickFlatTerrain verified at 0 nefc overflow across 20x8x5M-step A100 runs at
+#      njmax=256).  An explicit caller warp_njmax / warp_naconmax always wins.
 POOL = {
-    "ant": (16, 64),                                    # scale-tested; CPU (4, 19)
-    "halfcheetah": (16, 64),                            # (4, 16)
-    "hopper": (16, 64),                                 # (2, 10)
-    "walker2d": (16, 64),                               # (4, 19)
-    "humanoid": (32, 128),                              # (2, 19)
+    "ant": (16, 64),                                    # GPU scale-tested (16,384 worlds)
+    "halfcheetah": (16, 64),
+    "hopper": (16, 64),
+    "walker2d": (16, 64),
+    "humanoid": (32, 128),
     "humanoidstandup": (32, 128),                       # same model as humanoid
-    "CheetahRun": (16, 64),                             # (2, 9)
-    "HumanoidWalk": (32, 128),                          # (9, 35)
-    "HumanoidRun": (32, 128),                           # same model as HumanoidWalk
-    "G1JoystickFlatTerrain": (32, 192),                 # (14, 85)
-    "T1JoystickFlatTerrain": (32, 128),                 # (8, 57)
-    "BerkeleyHumanoidJoystickFlatTerrain": (32, 192),   # (16, 76)
-    "ApolloJoystickFlatTerrain": (32, 192),             # (13, 75)
-    "H1JoystickGaitTracking": (32, 128),                # (12, 49)
-    "H1InplaceGaitTracking": (32, 128),                 # (12, 49)
-    "Op3Joystick": (48, 256),                           # (21, 104)
+    "CheetahRun": (16, 128),                            # upstream njmax=100 -> 128
+    "HumanoidWalk": (32, 256),                          # upstream njmax=250 -> 256; A100 5M 0 ovf
+    "HumanoidRun": (32, 256),                           # same model as HumanoidWalk (upstream 250)
+    "HumanoidStand": (32, 256),                         # same model as HumanoidWalk (upstream 250)
+    "G1JoystickFlatTerrain": (32, 256),                 # A100 8-seed 5M training 0 nefc overflow
+    "T1JoystickFlatTerrain": (32, 128),                 # upstream njmax=80
+    "BerkeleyHumanoidJoystickFlatTerrain": (32, 192),   # upstream njmax=60
+    "ApolloJoystickFlatTerrain": (32, 192),             # upstream njmax=64
+    "H1JoystickGaitTracking": (32, 128),                # upstream njmax=51
+    "H1InplaceGaitTracking": (32, 128),                 # upstream njmax=51
+    "Op3Joystick": (48, 256),                           # upstream njmax=144
     "h1-stand": (32, 128), "h1-walk": (32, 128), "h1-run": (32, 128), "h1-reach": (32, 128),
 }
 POOL_DEFAULT = (32, 128)
@@ -219,17 +223,62 @@ class WarpPool(object):
         return "naconmax=%d njmax=%d" % (self.naconmax, self.njmax)
 
 
+def warp_size_ladder(n):
+    """Round a positive count up to mujoco_warp's standard power-of-two / 1.5x size ladder
+    (16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, ..., 8192; above 8192 unchanged)."""
+    v = int(n)
+    if v <= 0:
+        raise ValueError("warp_size_ladder requires a positive integer, got %r" % (n,))
+    for k in range(19):
+        step = (2 + (k % 2)) * (1 << (k // 2 + 3))
+        if step >= v:
+            return step
+    return v
+
+
+def upstream_playground_njmax(env_id):
+    """Return mujoco_playground's own default_config().njmax for `env_id` (int), or None when
+    mujoco_playground is not installed, `env_id` is not a registered task, or its config sets
+    no positive njmax.  Never imports mujoco_playground at module import time."""
+    if not isinstance(env_id, str) or not env_id:
+        return None
+    name = env_id[:-len("ViaMakeEnv")] if env_id.endswith("ViaMakeEnv") else env_id
+    suite = _playground_suite(name)
+    if suite is None:
+        return None
+    try:
+        cfg = suite._cfgs[name]()
+        nj = getattr(cfg, "njmax", None)
+        return int(nj) if nj is not None and int(nj) > 0 else None
+    except Exception:
+        return None
+
+
 def resolve_pool(env_id, naconmax=None, njmax=None, n_worlds=None, nacon_per_world=None):
     """The Warp pool for `env_id`.  naconmax (total) wins; otherwise nacon_per_world (or the
-    POOL row of env_id, or POOL_DEFAULT) times n_worlds.  njmax: given, or the POOL row, or
-    POOL_DEFAULT.  Without naconmax and n_worlds the total is unknown: ValueError."""
+    POOL row of env_id, or POOL_DEFAULT) times n_worlds.  njmax: explicit value wins; otherwise
+    max(POOL/POOL_DEFAULT, warp_size_ladder(upstream_playground_njmax(env_id))) so VmaxRL never
+    undercuts an upstream mujoco_playground task's own njmax.  Without naconmax and n_worlds
+    the total is unknown: ValueError."""
     row = POOL.get(env_id)
     src = "POOL[%r]" % env_id if row is not None else "POOL_DEFAULT"
     row = row or POOL_DEFAULT
-    nj = int(njmax) if njmax is not None else int(row[1])
+    if njmax is not None:
+        nj = int(njmax)
+        nj_src = "given"
+    else:
+        nj = int(row[1])
+        nj_src = "from " + src
+        up_nj = upstream_playground_njmax(env_id)
+        if up_nj is not None:
+            up_floor = warp_size_ladder(up_nj)
+            if up_floor > nj:
+                nj_src = "upstream njmax=%d -> %d (raised above %s=%d)" % (
+                    up_nj, up_floor, src, nj)
+                nj = up_floor
     if naconmax is not None:
         tot, per, nw = int(naconmax), None, None
-        src = "naconmax given; njmax %s" % ("given" if njmax is not None else "from " + src)
+        src = "naconmax given; njmax %s" % nj_src
     else:
         if n_worlds is None:
             raise ValueError(
@@ -240,8 +289,11 @@ def resolve_pool(env_id, naconmax=None, njmax=None, n_worlds=None, nacon_per_wor
         per = int(nacon_per_world) if nacon_per_world is not None else int(row[0])
         nw = int(n_worlds)
         tot = per * nw
-        src = "%s per world x %d worlds (%s)" % (
-            per, nw, "nacon_per_world given" if nacon_per_world is not None else src)
+        per_src = "nacon_per_world given" if nacon_per_world is not None else src
+        if nj_src.startswith("upstream ") or nj_src == "given":
+            src = "%s per world x %d worlds (%s; njmax %s)" % (per, nw, per_src, nj_src)
+        else:
+            src = "%s per world x %d worlds (%s)" % (per, nw, per_src)
     if tot <= 0 or nj <= 0:
         raise ValueError("Warp pool must be positive: naconmax=%d njmax=%d" % (tot, nj))
     return WarpPool(naconmax=tot, njmax=nj, nacon_per_world=per, n_worlds=nw, source=src)
@@ -426,6 +478,11 @@ def _playground_suite(reg_name):
         return None
     return next((m for m in (dm_control_suite, locomotion, manipulation)
                  if reg_name in getattr(m, "_cfgs", {})), None)
+
+
+def is_playground_task(reg_name):
+    """True when `reg_name` is registered in an installed mujoco_playground suite."""
+    return bool(reg_name) and _playground_suite(reg_name) is not None
 
 
 @contextlib.contextmanager

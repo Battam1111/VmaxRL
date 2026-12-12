@@ -1,6 +1,6 @@
 """vmaxrl.envs_humanoid -- seven mujoco_playground humanoid tasks, made loadable by make_env.
 
-THE SEVEN TASKS.  mujoco_playground 0.0.5 ships these humanoid locomotion tasks, and the
+THE SEVEN TASKS.  mujoco_playground ships these humanoid locomotion tasks, and the
 bench's make_env cannot take any of them as they are: four hand back a dict observation
 ({"state", "privileged_state"}, which make_env refuses), and all seven read the action as an
 offset in [-1, 1] although their actuator ctrlrange is not [-1, 1], so make_env's affine
@@ -32,8 +32,8 @@ WHAT THE WRAPPER DOES, AND NOTHING ELSE.
      step; the keys are asserted to be exactly {"state", "privileged_state"}.  The flat tasks'
      observation is left alone.  The native step receives the wrapper's state, whose obs is
      the flat "state" entry: this is sound only because the four dict tasks' step does not
-     read state.obs (checked on mujoco_playground 0.0.5; to be checked again whenever the
-     library changes).  Op3Joystick does read state.obs, but its observation is flat and
+     read state.obs (checked on mujoco_playground 0.0.5 and 0.2.0; to be checked again whenever
+     the library changes).  Op3Joystick does read state.obs, but its observation is flat and
      unchanged.
   3. observation_size is an int (the width of the observation the wrapper returns).
 No info key is added, no reward, metric or done is touched, mj_model and mjx_model pass

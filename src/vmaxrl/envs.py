@@ -23,11 +23,12 @@ engine's leaf-wise autoreset, zeroes the island index tables at reset and checks
 and constraint pool for overflow.  The pool is sized by warp_naconmax (the contact total over
 all worlds stepped together) or warp_n_worlds (lanes x n_envs, times the per-world count of
 envs_warp.POOL or warp_nacon_per_world), and warp_njmax (constraint rows per world).
-The brax family's default is "mjx" (brax's own mjx pipeline, as before).  The playground
-family's default is None: the task's config decides, as before.  mujoco_playground 0.2.0's task
-configs say impl "warp", and such a task built without the wrapper fails the engine's
-autoreset on the shared leaves (the constructor prints a notice); physics="mjx" sets the
-config's impl to "jax", physics="warp" builds it on Warp behind the wrapper.
+The brax family's default is "mjx" (brax's own mjx pipeline, as before).  For native
+mujoco_playground tasks, physics=None also defaults safely to "mjx" (mujoco_playground 0.2.0
+task configs default to impl="warp", whose unwrapped shared DATA_NON_VMAP leaves fail the
+engine's leaf-wise autoreset; pass physics="warp" or physics="auto" with warp_n_worlds=...
+to run MuJoCo Warp behind WarpEnvWrapper).  Bench-only ids (h1-*, hb14_*, gym_*) keep their
+own config untouched when physics=None.
 
 Both register through their own register() call.  Neither is imported by `import core`.
 
@@ -267,15 +268,25 @@ class PlaygroundEnv(EnvAdapter):
         reg = envs_warp.playground_registry_name(
             env_id, getattr(TB, "resolve_pg_env", None) if TB is not None else None)
         self.physics, self.physics_reason, pool = None, "physics=None: the task's config", None
-        if physics is not None:
+        effective_physics = physics
+        if effective_physics is None and reg is not None and envs_warp.is_playground_task(reg):
+            # Native mujoco_playground 0.2.0 tasks default to impl="warp"; without
+            # WarpEnvWrapper (which needs warp_n_worlds) the engine's autoreset fails on
+            # DATA_NON_VMAP leaves, so default safely to "mjx" (consistent with BraxEnv).
+            effective_physics = "mjx"
+        if effective_physics is not None:
             nat = envs_humanoid.TASKS[env_id][0] if env_id in envs_humanoid.TASKS else env_id
             self.physics, self.physics_reason = envs_warp.explain_physics_backend(
-                env_id, physics, nv=envs_warp.NV.get(nat), warp_capable=reg is not None)
+                env_id, effective_physics, nv=envs_warp.NV.get(nat), warp_capable=reg is not None)
+            if physics is None and reg is not None:
+                self.physics_reason = (
+                    "default 'mjx' for mujoco_playground task (pass physics='warp' or "
+                    "'auto' with warp_n_worlds=... for MuJoCo Warp)")
             if self.physics == "warp":
                 pool = envs_warp.resolve_pool(nat, warp_naconmax, warp_njmax, warp_n_worlds,
                                               warp_nacon_per_world)
         with (envs_warp.playground_config(reg, "warp" if pool else "jax", pool)
-              if reg is not None and physics is not None else _no_context()):
+              if reg is not None and effective_physics is not None else _no_context()):
             if TB is not None:
                 (self._env, self._cfg, self._ep_len, self._scale_action,
                  self._obs_dim, self._act_dim) = TB.make_env(
@@ -291,7 +302,7 @@ class PlaygroundEnv(EnvAdapter):
             mjm = self._find_holder("mj_model").mj_model
             self._warp = envs_warp.WarpEnvWrapper(_Native(self), pool, warp_check_overflow,
                                                   sleep=envs_warp.sleep_enabled(mjm))
-        if physics is not None:
+        if effective_physics is not None:
             print("[envs] playground:%s physics=%s (%s)%s"
                   % (env_id, self.physics, self.physics_reason,
                      (" " + pool.describe() + " from " + pool.source) if pool else ""))

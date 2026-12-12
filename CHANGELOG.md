@@ -1,7 +1,18 @@
 # Changelog
 
 All notable changes to the public `vmaxrl` distribution are documented here.
-The package distribution version (`pyproject.toml`, PEP 440) tracks releases independently from `vmaxrl.ENGINE_VERSION` (currently `core-v1.24.0`), which tracks the numeric execution path.
+The package distribution version (`pyproject.toml`, PEP 440) tracks releases independently from `vmaxrl.ENGINE_VERSION` (currently `core-v1.25.0`), which tracks the numeric execution path.
+
+## [0.2.1] - 2026-12-12
+
+Upstream-defaults hardening release (`ENGINE_VERSION = "core-v1.25.0"`).
+
+### Fixed
+- **Never undercut upstream `mujoco_playground` `njmax` (`vmaxrl.envs_warp`)**:
+  - `resolve_pool` now queries `upstream_playground_njmax(env_id)` (rounded up via `warp_size_ladder`) as a hard floor whenever `warp_njmax` is not explicitly specified, eliminating 12 cases where VmaxRL's `POOL` / `POOL_DEFAULT` previously lowered upstream constraint budgets (including `HumanoidWalk` `250 -> 128`, `CheetahRun` `100 -> 64`, `Go1Getup` `250 -> 128`, and `PandaRobotiqPushCube` `256 -> 128`).
+  - Updated `POOL` defaults for `HumanoidWalk`, `HumanoidRun`, `HumanoidStand`, and `G1JoystickFlatTerrain` to `njmax=256` (verified at `0` `nefc overflow` rows across 20x8x5M-step A100 runs) and `CheetahRun` to `128`.
+- **Safe default `physics="mjx"` for native `PlaygroundEnv` (`vmaxrl.envs`)**:
+  - Constructing `PlaygroundEnv(env_id)` with `physics=None` on a native `mujoco_playground 0.2.0` task (whose upstream configs default to `impl="warp"`) now selects `"mjx"` by default (matching `BraxEnv`) instead of building an unwrapped Warp environment that fails the engine's leaf-wise autoreset. Pass `physics="warp"` or `physics="auto"` with `warp_n_worlds=...` to run MuJoCo Warp behind `WarpEnvWrapper`. Bench-only ids (`h1-*`, `hb14_*`, `gym_*`) remain unchanged.
 
 ## [0.2.0] - 2026-12-12
 

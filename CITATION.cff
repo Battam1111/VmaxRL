@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use VmaxRL in your research, please cite it using the metadata below."
 type: software
 title: "VmaxRL"
-version: 0.2.0
+version: 0.2.1
 date-released: 2026-12-12
 license: Apache-2.0
 repository-code: "https://github.com/Battam1111/VmaxRL"

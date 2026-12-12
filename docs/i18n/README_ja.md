@@ -9,7 +9,7 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?style=flat-square" alt="Python 3.12+"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/JAX-0.12.1-0F766E?style=flat-square" alt="JAX 0.12.1"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/MuJoCo_Warp-3.17.0-0F766E?style=flat-square" alt="MuJoCo Warp 3.17.0"></a>
-  <a href="../../src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.24.0-475569?style=flat-square" alt="Engine core-v1.24.0"></a>
+  <a href="../../src/vmaxrl/version.py"><img src="https://img.shields.io/badge/Engine-core--v1.25.0-475569?style=flat-square" alt="Engine core-v1.25.0"></a>
 </p>
 
 <p><strong>言語：</strong><a href="../../README.md">English</a> · <a href="README_zh.md">中文</a> · 日本語</p>
@@ -96,10 +96,10 @@ python examples/offline_flow_ogbench.py --synthetic --cpu
   title   = {VmaxRL: Single-JIT Multi-Lane Reinforcement Learning Engine},
   author  = {Chen, Yanjun},
   year    = {2026},
-  version = {0.2.0},
+  version = {0.2.1},
   url     = {https://github.com/Battam1111/VmaxRL},
-  note    = {Engine version core-v1.24.0}
+  note    = {Engine version core-v1.25.0}
 }
 ```
 
-数値の再現性記録には、配布バージョン（`0.2.0`）とは独立して数値計算経路を追跡する `vmaxrl.ENGINE_VERSION`（`core-v1.24.0`）を併記してください。ライセンスは **Apache-2.0** です（[LICENSE](../../LICENSE)、[NOTICE](../../NOTICE)）。
+数値の再現性記録には、配布バージョン（`0.2.1`）とは独立して数値計算経路を追跡する `vmaxrl.ENGINE_VERSION`（`core-v1.25.0`）を併記してください。ライセンスは **Apache-2.0** です（[LICENSE](../../LICENSE)、[NOTICE](../../NOTICE)）。
