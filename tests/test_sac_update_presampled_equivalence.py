@@ -54,6 +54,7 @@ OPTION_VALUES = {
     "log_std_max": 0.5,
     "freeze_alpha": True,
     "cuda_kernels": "off",          # the default "auto" keeps the jax update on CPU, as "off" does
+    "actor_obs_dim": 3,             # asymmetric actor slice (< OBS_DIM=5); default is None (symmetric)
 }
 
 
